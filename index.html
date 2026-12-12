@@ -85,6 +85,13 @@ function clean(n){const out=document.createDocumentFragment();n.childNodes.forEa
  e.append(clean(c));out.append(e)});return out}
 
 /* écrans */
+const any=l=>l[Math.floor(Math.random()*l.length)];
+function randomPoem(a){const b=btn('Un poème au hasard',async()=>{b.disabled=true;b.textContent='Tirage…';const from=stack.length,my=token;
+  const r=await Promise.allSettled(a.c.map(t=>contents(a,t)));if(my!==token||from!==stack.length)return;
+  const all=r.flatMap(x=>x.value||[]).filter(x=>!/\/(Texte entier|Table des matières|Contents)$/i.test(x.t));
+  b.disabled=false;b.textContent='Un poème au hasard';
+  if(!all.length){alert('Aucun poème trouvé dans les recueils de cet auteur.');return}
+  const x=any(all);show(poem({l:a.l,t:x.t,a:a.n,c:x.from}))},'p');return b}
 const LANGS={fr:'Français',en:'Anglais',de:'Allemand',it:'Italien',es:'Espagnol'};
 const band=(c,h)=>c.map((x,i)=>h?`<path fill="${x[0]}" d="M0 ${x[1]}h24v${x[2]}H0z"/>`:`<path fill="${x}" d="M${i*8} 0h8v16H${i*8}z"/>`).join('');
 const FLAGS={fr:band(['#1f3f94','#f4f4f4','#d8343f']),it:band(['#168a4a','#f4f4f4','#d0333d']),
@@ -99,7 +106,7 @@ const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  const fill=()=>{const found=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));
   list.replaceChildren(...found.map(a=>{const r=row(a.n,a.info?.life||LIFE[a.n],()=>show(author(a)));r.prepend(flag(a.l));return r}));
   if(!found.length)list.append(el('p',{class:'mu'},'Aucun auteur trouvé. Vous pouvez l’ajouter ci-dessous.'))};
- find.oninput=fill;fill();box.append(find,list);
+ find.oninput=fill;fill();box.append(find,el('div',{class:'bar'},btn('Un auteur au hasard',()=>{const l=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));if(l.length)show(author(any(l)))},'p')),list);
  const name=el('input',{placeholder:'Nom d’un auteur'}),lang=el('select',{},...Object.entries(LANGS).map(([v,t])=>el('option',{value:v},'Wikisource : '+t.toLowerCase())));
  const found=el('div');
  box.append(el('h2',{},'Ajouter un auteur'),name,lang,btn('Chercher l’auteur',async()=>{const n=name.value.trim();if(!n)return;found.replaceChildren(el('p',{},'Recherche…'));
@@ -169,7 +176,7 @@ const author=a=>async(box,live)=>{box.append(el('h1',{},a.n));
  const zone=el('div'),tabs=el('div',{class:'bar tabs'});
  const choose=name=>{a.tab=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.n===name));zone.replaceChildren();({poemes:allPoems,trad:translations}[name]||collections)(a,zone,()=>live()&&a.tab===name)};
  [['recueils','Par recueil'],['poemes','Par poème'],...(a.l==='fr'?[]:[['trad','Traductions']])].forEach(([n,t])=>{const b=btn(t,()=>choose(n));b.dataset.n=n;tabs.append(b)});
- box.append(tabs,zone);choose(a.tab||'recueils')};
+ box.append(el('div',{class:'bar'},randomPoem(a)),tabs,zone);choose(a.tab||'recueils')};
 function collections(a,box,live){const q=el('input',{placeholder:'Titre d’un poème ou d’un recueil',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
  box.append(q,btn('Chercher sur Wikisource',go,'p'),el('h2',{},'Recueils'));
@@ -276,9 +283,11 @@ async function audio(box,item,live){const k=key(item),zone=el('div');box.append(
  if(saved)mine.append(el('audio',{controls:'',src:URL.createObjectURL(saved)}));mine.append(toggle)}
 
 const lists=box=>{box.append(el('h1',{},'Mes listes'));
+ const every=Object.values(S.lists).flat();if(every.length){const u=[...new Map(every.map(i=>[key(i),i])).values()];box.append(el('div',{class:'bar'},btn('Un poème au hasard',()=>show(poem(any(u))),'p')))}
  Object.entries(S.lists).forEach(([n,l])=>box.append(row(n,l.length+' poème(s)',()=>show(oneList(n)))));
  box.append(btn('+ Nouvelle liste',()=>{const n=prompt('Nom de la liste')?.trim();if(n&&!S.lists[n]){S.lists[n]=[];save();draw()}},'p'))};
 const oneList=n=>box=>{if(!S.lists[n]){box.append(el('p',{},'Liste supprimée.'));return}box.append(el('h1',{},n));
+ if(S.lists[n].length)box.append(el('div',{class:'bar'},btn('Un poème au hasard de cette liste',()=>show(poem(any(S.lists[n]))),'p')));
  S.lists[n].forEach(i=>box.append(row(short(i.t),i.a,()=>show(poem(i)),S.dates?.[key(i)]||year(i.c)||year(i.t))));
  box.append(el('div',{class:'bar'},btn('Supprimer la liste',()=>{if(confirm('Supprimer « '+n+' » ?')){delete S.lists[n];save();back()}})))};
 const day=async(box,live)=>{const all=Object.values(S.lists).flat(),d=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
