@@ -39,7 +39,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .dock[hidden]{display:none}.dock .now{flex:1;min-width:0}.dock span,.dock small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dock span{font-size:.8824rem}.dock small{font-size:.7059rem;color:var(--mu)}.dock button{min-width:44px;height:44px;padding:0 10px}
 body.playing{padding-bottom:calc(env(safe-area-inset-bottom) + 160px)}.row.p small{color:#17131d}
 .pick{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 62px);display:flex;gap:8px;align-items:center;justify-content:space-between;background:#1c1a19;border:1px solid var(--ac);border-radius:16px;padding:8px;z-index:8;-webkit-user-select:none;user-select:none}
-.pick[hidden]{display:none}.pick a{padding:10px 12px}
+.pick[hidden],.tabs[hidden]{display:none}.pick a{padding:10px 12px}
 .findbar{display:flex;gap:8px;align-items:stretch;margin:5px 0}.findbar input{flex:1;min-width:0;margin:0}.findbar button{flex:none;white-space:nowrap}
 .row .t{flex:1;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}
 .row small{display:block;color:var(--mu);font:0.8235rem/1.4 -apple-system,system-ui,sans-serif}
@@ -170,28 +170,55 @@ const verses=q=>async(box,live)=>{const here=el('div'),there=el('div');
 let picked=null;
 const pickBar=el('div',{class:'pick',hidden:''});document.body.append(pickBar);
 const closePick=()=>{picked=null;pickBar.hidden=true};
-function meanings(word,l){const sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Définition'}),veil=el('div',{class:'veil'},sheet);
- const list=el('div',{},el('p',{class:'mu'},'Recherche…'));veil.onclick=e=>{if(e.target===veil)veil.remove()};
- sheet.append(el('h2',{},word),list,btn('Fermer',()=>veil.remove(),'row'));document.body.append(veil);
- (async()=>{let out=[];for(const w of[...new Set([word,word.toLowerCase()])]){
-   const j=await api('https://fr.wiktionary.org/w/api.php',{action:'parse',page:w,prop:'text',redirects:1});if(j.error)continue;
-   const doc=new DOMParser().parseFromString(j.parse.text['*'],'text/html');let here=false;
-   doc.querySelectorAll('h2,ol').forEach(e=>{if(e.tagName==='H2'){here=e.textContent.replace(/\[.*$/,'').trim()===LANGS[l];return}
-    if(!here||e.parentElement.closest('ol'))return;[...e.children].forEach(li=>{const c=li.cloneNode(true);c.querySelectorAll('ul,ol,style,sup').forEach(x=>x.remove());const d=c.textContent.trim();if(d)out.push(d)})});
-   if(out.length)break}
-  list.replaceChildren(...(out.length?out.slice(0,8).map(d=>el('p',{},d)):[el('p',{class:'mu'},'Pas de définition dans le Wiktionnaire. Essayez « Traduire ».')]))})()
-  .catch(()=>list.replaceChildren(el('p',{class:'mu'},'La recherche a échoué. Vérifiez la connexion.')))}
+/* langue d'un mot : celle du poème si le mot y existe, sinon celle que le Wiktionnaire connaît */
+async function detect(word,l){for(const form of new Set([word,word.toLowerCase()])){
+  const j=await api('https://fr.wiktionary.org/w/api.php',{action:'parse',page:form,prop:'text',redirects:1});if(j.error)continue;
+  const found=[...new DOMParser().parseFromString(j.parse.text['*'],'text/html').querySelectorAll('h2')].map(h=>h.textContent.replace(/\[.*$/,'').trim());
+  const known=Object.keys(LANGS).filter(k=>found.includes(LANGS[k]));
+  if(known.length)return known.includes(l)?l:['la','it','de','en','fr','es','pt'].find(k=>known.includes(k))}
+ return l}
+/* chaque Wiktionnaire range ses définitions à sa façon : titre de la langue, puis listes */
+const OWN={en:'English',de:'Deutsch',it:'Italiano',es:'Español',pt:'Português',la:'Latin[ae]'};
+async function lookup(word,w,l){/* w : Wiktionnaire consulté ; l : langue du mot */
+ const title=w==='fr'?new RegExp('^'+LANGS[l]+'$'):w==='de'?/\(Deutsch\)$/:new RegExp('^'+OWN[l]+'$');
+ const items=w==='de'?'dl':w==='es'?'dl':'ol';
+ for(const form of new Set([word,word.toLowerCase()])){
+  const j=await api(`https://${w}.wiktionary.org/w/api.php`,{action:'parse',page:form,prop:'text',redirects:1});if(j.error)continue;
+  const doc=new DOMParser().parseFromString(j.parse.text['*'],'text/html'),out=[];let here=false,meaning=w!=='de';
+  doc.querySelectorAll('h1,h2,p,ol,dl').forEach(e=>{const x=e.textContent.replace(/\[.*$/,'').trim();
+   if(e.tagName==='H1'||e.tagName==='H2'){here=title.test(x);return}
+   if(e.tagName==='P'){if(w==='de')meaning=/^Bedeutungen/.test(x);return}
+   if(!here||!meaning||e.tagName.toLowerCase()!==items||e.parentElement.closest('ol,dl'))return;
+   [...e.children].filter(c=>c.tagName!=='DT').forEach(li=>{const c=li.cloneNode(true);c.querySelectorAll('ul,ol,dl,style,sup').forEach(y=>y.remove());const d=c.textContent.trim();if(d)out.push(d)})});
+  if(out.length)return{out,form}}
+ return{out:[],form:word.toLowerCase()}}
+function meanings(word,page_){const sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Définition'}),veil=el('div',{class:'veil'},sheet);
+ const list=el('div'),tabs=el('div',{class:'bar tabs'}),note=el('p',{class:'mu'});veil.onclick=e=>{if(e.target===veil)veil.remove()};
+ let l=page_,sources,asked;const read=async w=>{asked=w;[...tabs.children].forEach((b,i)=>b.classList.toggle('p',sources[i]===w));
+  list.replaceChildren(el('p',{class:'mu'},'Recherche…'));
+  try{const{out,form}=await lookup(word,w,l);if(asked!==w)return;
+   list.replaceChildren(...(out.length?out.slice(0,8).map(d=>el('p',{lang:w},d)):[el('p',{class:'mu'},'Pas de définition trouvée ici.')]),
+    el('p',{},el('a',{href:`https://${w}.wiktionary.org/wiki/${encodeURIComponent(form)}`,target:'_blank',rel:'noopener'},'Voir la page complète')))}
+  catch(e){if(asked===w)list.replaceChildren(el('p',{class:'mu'},'La recherche a échoué. Vérifiez la connexion.'))}};
+ sheet.append(el('h2',{},word),note,tabs,list,btn('Fermer',()=>veil.remove(),'row'));document.body.append(veil);
+ list.append(el('p',{class:'mu'},'Recherche…'));
+ (async()=>{l=await detect(word,page_).catch(()=>page_);sources=l==='fr'?['fr']:['fr',l];
+  note.textContent=l===page_?'':'Langue détectée : '+LANGS[l].toLowerCase();
+  if(sources.length>1)sources.forEach(w=>tabs.append(btn(w==='fr'?'En français':'En '+LANGS[w].toLowerCase(),()=>{S.dico=w==='fr'?'fr':'own';save();read(w)})));
+  else tabs.hidden=true;
+  read(S.dico==='own'?l:'fr')})()}
 function showPick({text,l}){const word=/^[\p{L}’'-]+$/u.test(text)?text.replace(/^\p{L}[’']/u,''):null,q=encodeURIComponent(text);
+ if(l==='fr'&&!word){closePick();return}
  const out=(label,href)=>el('a',{href,target:'_blank',rel:'noopener'},label);
  pickBar.replaceChildren(...[word?btn('Définition',()=>meanings(word,l),'p'):null,
-  l==='la'?null:out('DeepL',`https://www.deepl.com/translator#${l}/fr/${encodeURIComponent(text.replace(/\//g,'\\/'))}`),
-  out('Google',`https://translate.google.com/?sl=${l}&tl=fr&op=translate&text=${q}`),
+  l==='la'||l==='fr'?null:out('DeepL',`https://www.deepl.com/translator#${l}/fr/${encodeURIComponent(text.replace(/\//g,'\\/'))}`),
+  l==='fr'?null:out('Google',`https://translate.google.com/?sl=auto&tl=fr&op=translate&text=${q}`),
   el('button',{'aria-label':'Fermer',onclick:closePick},'✕')].filter(Boolean));pickBar.hidden=false}
 /* toucher la barre ne doit pas faire perdre la sélection */
 pickBar.onpointerdown=e=>e.preventDefault();
 let pickTimer;document.addEventListener('selectionchange',()=>{clearTimeout(pickTimer);pickTimer=setTimeout(()=>{const s=getSelection(),text=String(s).trim().slice(0,1500);if(!text)return;
   const node=s.anchorNode,box=(node?.nodeType===1?node:node?.parentElement)?.closest('.poem[lang]');
-  if(!box||box.lang==='fr')return;picked={text,l:box.lang};showPick(picked)},250)});
+  if(!box)return;picked={text,l:box.lang};showPick(picked)},250)});
 
 /* écrans */
 const any=l=>l[Math.floor(Math.random()*l.length)];
@@ -596,7 +623,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 33'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 35'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({home,lists,listen,day,settings}[b.dataset.t],true)});
