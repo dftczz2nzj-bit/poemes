@@ -10,6 +10,7 @@
 body{margin:0;min-height:100vh;background:radial-gradient(120% 50% at 50% 0,#2a1d38 0,var(--bg) 70%) no-repeat var(--bg);color:var(--fg);font:17px/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
 h1{font:600 32px/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
+details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
 h2{font-size:12px;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:10px 15px}
 input,select,textarea{width:100%;margin:5px 0;outline:none}textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:10px 15px}input:focus{border-color:var(--ac)}
@@ -137,8 +138,24 @@ async function profile(a,box,live){
  if(!a.info){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;save()}}
  if(!live())return;
  if(a.info?.life)box.append(el('p',{class:'mu'},a.info.life));
- if(a.info?.text)box.append(el('p',{},a.info.text.length>320?a.info.text.slice(0,320).replace(/\s+\S*$/,'')+'…':a.info.text));
- if(a.info?.url)box.append(el('p',{},el('a',{href:a.info.url,target:'_blank',rel:'noopener'},'Lire sur Wikipédia')))}
+ if(a.info?.text||a.info?.url)box.append(el('details',{},el('summary',{},'Biographie'),a.info.text?el('p',{},a.info.text):null,
+  a.info.url?el('p',{},el('a',{href:a.info.url,target:'_blank',rel:'noopener'},'Lire sur Wikipédia')):null))}
+/* œuvres traduites en français : page d'auteur du Wikisource français */
+async function frenchPage(a){
+ if(a.w){const j=await api(ws(a.l),{action:'query',prop:'pageprops',titles:a.w}),id=Object.values(j.query.pages||{})[0]?.pageprops?.wikibase_item;
+  if(id){const e=(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'sitelinks'})).entities[id],t=e.sitelinks?.frwikisource?.title;if(t)return t}}
+ return (await findAuthors('fr',a.n)).find(t=>has(t,a.n.split(' ').pop()))}
+async function translations(a,box,live){const wait=el('p',{class:'mu'},'Recherche des traductions…');box.append(wait);
+ const fr={n:a.n,l:'fr',c:[],tr:true};let all=[];
+ try{const w=await frenchPage(a);all=w?await authorWorks({l:'fr',w}):(await search('fr',`"${a.n}"`)).map(t=>({t,section:'Pages qui mentionnent l’auteur'}))}
+ catch(e){wait.textContent='La recherche a échoué. Vérifiez la connexion.';return}
+ if(!live())return;wait.remove();
+ if(!all.length){box.append(el('p',{},'Aucune traduction trouvée sur Wikisource en français.'));return}
+ const q=el('input',{type:'search',placeholder:'Chercher dans les œuvres traduites'}),list=el('div');
+ const fill=()=>{let section;list.replaceChildren();all.filter(x=>norm(x.t).includes(norm(q.value))).forEach(x=>{if(x.section!==section){section=x.section;list.append(el('h2',{},section))}
+   list.append(row(short(x.t),null,()=>show(collection(fr,x.t)),x.y))});
+  if(!list.children.length)list.append(el('p',{class:'mu'},'Aucun titre ne correspond.'))};
+ q.oninput=fill;fill();box.append(q,list)}
 async function works(a,box,live){if(!a.w)return;const wait=el('p',{class:'mu'},'Chargement des œuvres…');box.append(wait);
  let all;try{all=await authorWorks(a)}catch(e){wait.textContent='Œuvres non chargées. Réessayez plus tard.';return}
  if(!live())return;wait.remove();
@@ -149,8 +166,8 @@ async function works(a,box,live){if(!a.w)return;const wait=el('p',{class:'mu'},'
 const author=a=>async(box,live)=>{box.append(el('h1',{},a.n));
  const head=el('div');box.append(head);await profile(a,head,live).catch(()=>head.append(el('p',{class:'mu'},'Fiche non chargée. Vérifiez la connexion.')));if(!live())return;
  const zone=el('div'),tabs=el('div',{class:'bar tabs'});
- const choose=name=>{a.tab=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.n===name));zone.replaceChildren();(name==='poemes'?allPoems:collections)(a,zone,()=>live()&&a.tab===name)};
- [['recueils','Par recueil'],['poemes','Par poème']].forEach(([n,t])=>{const b=btn(t,()=>choose(n));b.dataset.n=n;tabs.append(b)});
+ const choose=name=>{a.tab=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.n===name));zone.replaceChildren();({poemes:allPoems,trad:translations}[name]||collections)(a,zone,()=>live()&&a.tab===name)};
+ [['recueils','Par recueil'],['poemes','Par poème'],...(a.l==='fr'?[]:[['trad','Traductions']])].forEach(([n,t])=>{const b=btn(t,()=>choose(n));b.dataset.n=n;tabs.append(b)});
  box.append(tabs,zone);choose(a.tab||'recueils')};
 function collections(a,box,live){const q=el('input',{placeholder:'Titre d’un poème ou d’un recueil',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
@@ -181,7 +198,7 @@ const collection=(a,title)=>async(box,live)=>{const wait=el('p',{},'Chargement�
  if(!live())return;wait.remove();if(!p){box.append(el('p',{},'Page introuvable. Utilisez la recherche.'));return}
  const {sub,other}=links(p),item=t=>({l:a.l,t,a:a.n,c:year(title)?title:p.title});
  box.append(el('h1',{},p.title),el('div',{class:'bar'},btn('Lire cette page',()=>show(poem(item(p.title))),'p'),
-  a.c.includes(title)?btn('Retirer des recueils',()=>{a.c=a.c.filter(x=>x!==title);save();draw()}):btn('Ajouter aux recueils',()=>{a.c.push(p.title);save();draw()})));
+  a.tr?null:a.c.includes(title)?btn('Retirer des recueils',()=>{a.c=a.c.filter(x=>x!==title);save();draw()}):btn('Ajouter aux recueils',()=>{a.c.push(p.title);save();draw()})));
  sub.forEach(t=>box.append(row(short(t),null,()=>show(poem(item(t))),year(t)||year(item(t).c))));
  if(other.length){box.append(el('h2',{},sub.length?'Autres liens':'Poèmes et liens'));other.forEach(t=>box.append(row(short(t),null,()=>show(collection(a,t)))))}};
 /* année indiquée par Wikisource (métadonnées de la page ou en-tête) */
