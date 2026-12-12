@@ -12,7 +12,7 @@ h1{font:600 32px/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
 h2{font-size:12px;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:10px 15px}
-input,select{width:100%;margin:5px 0;outline:none}input:focus{border-color:var(--ac)}
+input,select,textarea{width:100%;margin:5px 0;outline:none}textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:10px 15px}input:focus{border-color:var(--ac)}
 button:active{transform:scale(.98)}
 button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:600}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:8px 0;padding:14px 16px}
@@ -82,8 +82,11 @@ function clean(n){const out=document.createDocumentFragment();n.childNodes.forEa
  e.append(clean(c));out.append(e)});return out}
 
 /* écrans */
+const LANGS={fr:'Français',en:'Anglais'};let langFilter='';
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
- S.authors.forEach(a=>box.append(row(a.n,[a.info?.life||LIFE[a.n],a.l==='fr'?'en français':'en anglais'].filter(Boolean).join(' · '),()=>show(author(a)))));
+ const used=[...new Set(S.authors.map(a=>a.l))];if(!used.includes(langFilter))langFilter='';
+ if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(l=>btn(l?LANGS[l]||l:'Tous',()=>{langFilter=l;draw()},l===langFilter?'p':''))));
+ S.authors.filter(a=>!langFilter||a.l===langFilter).forEach(a=>box.append(row(a.n,[a.info?.life||LIFE[a.n],a.l==='fr'?'en français':'en anglais'].filter(Boolean).join(' · '),()=>show(author(a)))));
  const name=el('input',{placeholder:'Nom d’un auteur'}),lang=el('select',{},el('option',{value:'fr'},'Wikisource en français'),el('option',{value:'en'},'Wikisource en anglais'));
  const found=el('div');
  box.append(el('h2',{},'Ajouter un auteur'),name,lang,btn('Chercher l’auteur',async()=>{const n=name.value.trim();if(!n)return;found.replaceChildren(el('p',{},'Recherche…'));
@@ -188,11 +191,25 @@ const poem=item=>async(box,live)=>{const wait=el('p',{},'Chargement…');box.app
   if(!text.querySelector('.w'))wrap(text);
   text.querySelectorAll('.w').forEach((w,i)=>w.classList.toggle('h',level===3||(level===2&&i%2===0)||(level===1&&i%5===2)))});
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
- box.append(chips,el('div',{class:'bar'},mem),text);await audio(box,item,live)};
+ box.append(chips,el('div',{class:'bar'},mem),text);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live)};
 function wrap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),all=[];while(w.nextNode())all.push(w.currentNode);
  all.forEach(n=>{if(!/\p{L}/u.test(n.textContent))return;const f=document.createDocumentFragment();
   n.textContent.split(/(\p{L}+)/u).forEach((s,i)=>f.append(i%2?el('span',{class:'w'},s):s));n.replaceWith(f)})}
 
+/* traduction française d'un poème étranger */
+function translation(box,item,live){const k=key(item),zone=el('div'),found=el('div'),name=item.a,title=short(item.t);
+ box.append(el('h2',{},'Traduction'),zone);S.tr??={};
+ if(S.tr[k])zone.append(el('div',{class:'poem',lang:'fr',style:'white-space:pre-wrap'},S.tr[k]));
+ const go=btn('Chercher une traduction',async()=>{go.disabled=true;found.replaceChildren(el('p',{},'Recherche…'));
+  try{const last=name.split(' ').pop(),r=await Promise.all([search('fr',`${title} ${last}`),search('fr',`"${name}"`)]);if(!live())return;
+   const all=[...new Set(r.flat())].slice(0,12);
+   found.replaceChildren(el('p',{class:'mu'},all.length?'Pages de Wikisource en français qui mentionnent l’auteur ou le titre, à vérifier (le titre traduit peut différer) :':'Rien sur Wikisource en français. Essayez le web.'),
+    ...all.map(t=>row(t,null,()=>show(poem({l:'fr',t,a:name})))))}
+  catch(e){found.replaceChildren(el('p',{},'La recherche a échoué. Vérifiez la connexion.'))}go.disabled=false},'p');
+ const paste=()=>{const area=el('textarea',{rows:'10',placeholder:'Collez ici la traduction'});area.value=S.tr[k]||'';
+  found.replaceChildren(area,btn('Enregistrer la traduction',()=>{const v=area.value.trim();if(v)S.tr[k]=v;else delete S.tr[k];save();draw()},'p'))};
+ zone.append(el('div',{class:'bar'},go,btn(S.tr[k]?'Modifier ma traduction':'Coller une traduction',paste)),found,
+  el('p',{},el('a',{href:'https://duckduckgo.com/?q='+encodeURIComponent(`"${title}" ${name} traduction française`),target:'_blank',rel:'noopener'},'Chercher sur le web')))}
 /* audio */
 const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const has=(hay,needle)=>(' '+norm(hay)+' ').includes(' '+norm(needle)+' ');
