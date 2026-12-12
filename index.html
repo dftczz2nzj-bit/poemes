@@ -94,7 +94,8 @@ let last;const fresh=(l,id)=>{const o=l.filter(x=>id(x)!==last),x=any(o.length?o
 function lucky(make,replace){const f=make();if(!f)return;f.again=()=>lucky(make,true);if(replace){stack[stack.length-1]=f;draw()}else show(f)}
 /* couleurs de reliure de la Pléiade, selon le siècle de l'auteur */
 const PLEIADE={ant:'#2f6b3c',med:'#55307a',16:'#6e2b3c',17:'#94301f',18:'#21418a',19:'#0f6e52',20:'#7a4a22'};
-function colour(a){if(!a)return'';const b=a.info?.b??parseInt(a.info?.life||LIFE[a.n]);if(!Number.isFinite(b))return'';const y=b+35;
+const birth=a=>a.info?.b??parseInt((a.info?.life||LIFE[a.n]||'').replace('né en ',''));
+function colour(a){if(!a)return'';const b=birth(a);if(!Number.isFinite(b))return'';const y=b+35;
  return PLEIADE[y<500?'ant':y<1500?'med':Math.min(20,Math.floor(y/100)+1)]}
 const byName=n=>S.authors.find(a=>a.n===n)||S.authors.find(a=>a.n.split(' ').pop()===n.split(' ').pop())||{n};
 const tint=a=>document.body.style.setProperty('--lv',colour(a)||'var(--bg)');
@@ -109,14 +110,24 @@ const band=(c,h)=>c.map((x,i)=>h?`<path fill="${x[0]}" d="M0 ${x[1]}h24v${x[2]}H
 const FLAGS={fr:band(['#1f3f94','#f4f4f4','#d8343f']),it:band(['#168a4a','#f4f4f4','#d0333d']),
 de:band([['#111',0,5.34],['#c8202f',5.33,5.34],['#f2c230',10.66,5.34]],true),es:band([['#b91f2e',0,4],['#f4c22b',4,8],['#b91f2e',12,4]],true),
 en:'<path fill="#1f2f6e" d="M0 0h24v16H0z"/><path stroke="#f4f4f4" stroke-width="3.4" d="M0 0l24 16M24 0L0 16"/><path stroke="#c8202f" stroke-width="1.4" d="M0 0l24 16M24 0L0 16"/><path stroke="#f4f4f4" stroke-width="5.4" d="M12 0v16M0 8h24"/><path stroke="#c8202f" stroke-width="3.2" d="M12 0v16M0 8h24"/>'};
-function flag(l){const e=el('span',{class:'flag',role:'img','aria-label':LANGS[l]||l});e.innerHTML=`<svg viewBox="0 0 24 16" width="27" height="18">${FLAGS[l]||''}</svg>`;return e}
+/* bannières anciennes, selon la langue et l'année de naissance */
+const lis=(x,y)=>`<path fill="#f2c94c" transform="translate(${x} ${y})" d="M0-3.6C1.3-2.4 1.3-.8 0 .7C-1.3-.8-1.3-2.4 0-3.6ZM.4.8C.6-1.400 3-1.9 2.8.4C2.3-.5 1.2-.1 1 1ZM-.4.8C-.6-1.400-3-1.9-2.8.4C-2.3-.5-1.2-.1-1 1ZM-1.7.8h3.4v.8h-3.4ZM-.4 1.6h.8L1.2 3L0 2.5L-1.2 3Z"/>`;
+const base=c=>`<path fill="${c}" d="M0 0h24v16H0z"/>`;
+function oldFlag(l,b){if(!Number.isFinite(b))return;
+ if(b<500)return['Antiquité romaine',base('#8e1f1f')+'<text x="12" y="10.3" font-size="6.4" font-family="Georgia,serif" text-anchor="middle" fill="#f2c94c">SPQR</text>'];
+ if(l==='fr'&&b<1790)return['Royaume de France',base('#1d3a8a')+lis(7,5)+lis(17,5)+lis(12,11.5)];
+ if(l==='en'&&b<1606)return['Royaume d’Angleterre',base('#f4f4f4')+'<path stroke="#c8202f" stroke-width="3.2" d="M12 0v16M0 8h24"/>'];
+ if(l==='en'&&b<1801)return['Grande-Bretagne',base('#1f2f6e')+'<path stroke="#f4f4f4" stroke-width="2.6" d="M0 0l24 16M24 0L0 16"/><path stroke="#f4f4f4" stroke-width="5.4" d="M12 0v16M0 8h24"/><path stroke="#c8202f" stroke-width="3.2" d="M12 0v16M0 8h24"/>'];
+ if(l==='es'&&b<1785)return['Croix de Bourgogne',base('#f4f4f4')+'<path stroke="#b91f2e" stroke-width="2.8" stroke-dasharray="3 .7" d="M1 1l22 14M23 1L1 15"/>'];
+ if(l==='de'&&b<1806)return['Saint-Empire',base('#f2c230')+'<path fill="#111" d="M12 2l1.5 2.2L15 3.5l-.6 2.2L20 3l-1.5 3.5L20 7l-3 1.500 2 2-4-.5-1.200 1.500L15 14l-3-1.500L9 14l1.200-2.500L9 10l-4 .5 2-2L4 7l1.5-.5L4 3l5.600 2.700L9 3.500l1.500.7Z"/>']}
+function flag(l,b){const old=oldFlag(l,b),name=(LANGS[l]||l)+(old?', '+old[0]:''),e=el('span',{class:'flag',role:'img','aria-label':name,title:name});e.innerHTML=`<svg viewBox="0 0 24 16" width="27" height="18">${old?old[1]:FLAGS[l]||''}</svg>`;return e}
 let langFilter='';
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  const used=[...new Set(S.authors.map(a=>a.l))];if(!used.includes(langFilter))langFilter='';
  if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(l=>{const b=btn(l?'':'Tous',()=>{langFilter=l;draw()},l===langFilter?'p':'');if(l){b.append(flag(l));b.setAttribute('aria-label',LANGS[l])}b.setAttribute('aria-pressed',l===langFilter);return b})));
  const find=el('input',{type:'search',placeholder:'Rechercher dans mes auteurs','aria-label':'Rechercher dans mes auteurs'}),list=el('div');
  const fill=()=>{const found=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));
-  list.replaceChildren(...found.map(a=>{const r=row(a.n,a.info?.life||LIFE[a.n],()=>show(author(a)));r.prepend(flag(a.l));const c=colour(a);if(c)r.style.boxShadow='inset 6px 0 0 '+c;return r}));
+  list.replaceChildren(...found.map(a=>{const r=row(a.n,a.info?.life||LIFE[a.n],()=>show(author(a)));r.prepend(flag(a.l,birth(a)));const c=colour(a);if(c)r.style.boxShadow='inset 6px 0 0 '+c;return r}));
   if(!found.length)list.append(el('p',{class:'mu'},'Aucun auteur trouvé. Vous pouvez l’ajouter ci-dessous.'))};
  find.oninput=fill;fill();box.append(find,el('div',{class:'bar'},btn('Un auteur au hasard',()=>{const l=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));if(l.length)lucky(()=>author(fresh(l,a=>a.n)))},'p')),list);
  const name=el('input',{placeholder:'Nom d’un auteur'}),lang=el('select',{},...Object.entries(LANGS).map(([v,t])=>el('option',{value:v},'Wikisource : '+t.toLowerCase())));
@@ -144,7 +155,7 @@ async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'page
  const e=(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|sitelinks'})).entities[id];
  const n=k=>{const m=e.claims?.[k]?.[0]?.mainsnak?.datavalue?.value?.time?.match(/^([+-])0*(\d+)/);return m?(m[1]==='-'?-m[2]:+m[2]):null};
  const y=k=>{const v=n(k);return v===null?'':v<0?-v+' av. J.-C.':String(v)};
- const lang=e.sitelinks?.frwiki?'fr':'en',title=e.sitelinks?.[lang+'wiki']?.title,info={b:n('P569'),life:y('P569')?`${y('P569')} – ${y('P570')||''}`:''};
+ const lang=e.sitelinks?.frwiki?'fr':'en',title=e.sitelinks?.[lang+'wiki']?.title,info={b:n('P569'),life:!y('P569')?'':y('P570')?`${y('P569')} – ${y('P570')}`:n('P569')<1900?`né en ${y('P569')}`:`${y('P569')} – `};
  if(title){const r=await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g,'_'))}`);
   if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page}}
  return info}
