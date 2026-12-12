@@ -18,6 +18,7 @@ button:active{transform:scale(.98)}
 button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:600}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:8px 0;padding:14px 16px}
 .flag{flex:none;display:flex;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px var(--ln)}
+.tabs .flag{justify-content:center;width:27px;margin:3px auto}.tabs button{min-width:0;padding-left:2px;padding-right:2px}
 .row .t{flex:1;font:18px/1.35 "Iowan Old Style",Palatino,Georgia,serif}
 .row small{display:block;color:var(--mu);font:14px/1.4 -apple-system,system-ui,sans-serif}
 .row .y{color:var(--ac);font-size:13px;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
@@ -93,7 +94,7 @@ function flag(l){const e=el('span',{class:'flag',role:'img','aria-label':LANGS[l
 let langFilter='';
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  const used=[...new Set(S.authors.map(a=>a.l))];if(!used.includes(langFilter))langFilter='';
- if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(l=>btn(l?LANGS[l]||l:'Tous',()=>{langFilter=l;draw()},l===langFilter?'p':''))));
+ if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(l=>{const b=btn(l?'':'Tous',()=>{langFilter=l;draw()},l===langFilter?'p':'');if(l){b.append(flag(l));b.setAttribute('aria-label',LANGS[l])}b.setAttribute('aria-pressed',l===langFilter);return b})));
  const find=el('input',{type:'search',placeholder:'Rechercher dans mes auteurs','aria-label':'Rechercher dans mes auteurs'}),list=el('div');
  const fill=()=>{const found=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));
   list.replaceChildren(...found.map(a=>{const r=row(a.n,a.info?.life||LIFE[a.n],()=>show(author(a)));r.prepend(flag(a.l));return r}));
