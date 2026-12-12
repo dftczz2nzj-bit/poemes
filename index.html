@@ -438,14 +438,21 @@ function longPress(e,fn){let timer,x,y,fired=false;const stop=()=>clearTimeout(t
  ['pointerup','pointercancel','pointerleave'].forEach(n=>e.addEventListener(n,stop));
  e.addEventListener('click',v=>{if(fired){fired=false;v.stopPropagation();v.preventDefault()}},true);
  e.addEventListener('contextmenu',v=>v.preventDefault())}
+/* ne garder que de vraies lectures : ni prononciation d'un mot, ni homonyme */
+const WORDFILE=/^(File:)?(LL-Q\d+|[A-Z][a-z]{1,2}(-[a-z]{2,4})?-)/;
+const isReading=p=>{const v=p.videoinfo?.[0];return!!v&&!WORDFILE.test(p.title)&&!((v.duration??99)<20)};
+/* le titre doit nommer l'auteur en toutes lettres : « nerve » ne vaut pas « Nerval » */
+const names=(title,name)=>has(title,name.split(' ').pop());
+/* LibriVox : même nom et même initiale du prénom (pas George Eliot pour T. S. Eliot) */
+const sameAuthor=(creator,name)=>[creator].flat().some(c=>{const w=norm(c||'').split(' '),n=norm(name).split(' ');return w.includes(n.at(-1))&&(n.length<2||w.some(x=>x!==n.at(-1)&&x[0]===n[0][0]))});
 /* enregistrements existants pour un auteur (LibriVox et Wikimedia Commons) */
 const audioCache=new Map();
 function audioTracks(name){if(audioCache.has(name))return audioCache.get(name);const last=name.split(' ').pop();
  const p=Promise.allSettled([
-  (async()=>{const j=await(await fetch('https://archive.org/advancedsearch.php?'+new URLSearchParams({q:`collection:librivoxaudio AND creator:(${last})`,'fl[]':'identifier',rows:25,output:'json'}))).json();
-   const r=await Promise.all(j.response.docs.map(async d=>{try{const m=await(await fetch('https://archive.org/metadata/'+d.identifier)).json();return m.files.filter(f=>/\.mp3$/i.test(f.name)&&!/64kb/i.test(f.name)&&f.title).map(f=>({name:f.title,src:`https://archive.org/download/${d.identifier}/${encodeURIComponent(f.name)}`,from:'LibriVox'}))}catch(e){return[]}}));return r.flat()})(),
-  (async()=>{const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`filetype:audio ${last}`,gsrnamespace:6,gsrlimit:40,prop:'videoinfo',viprop:'url|derivatives'});
-   return Object.values(j.query?.pages||{}).filter(p=>p.videoinfo).map(p=>{const v=p.videoinfo[0],mp3=v.derivatives?.find(d=>d.type?.includes('mpeg'));return{name:p.title.replace(/^File:/,''),src:mp3?mp3.src:v.url,from:'Wikimedia Commons'}})})()
+  (async()=>{const j=await(await fetch('https://archive.org/advancedsearch.php?'+new URLSearchParams({q:`collection:librivoxaudio AND creator:(${last})`,'fl[]':'identifier',rows:50,output:'json'})+'&fl%5B%5D=creator')).json();
+   const r=await Promise.all(j.response.docs.filter(d=>sameAuthor(d.creator,name)).slice(0,25).map(async d=>{try{const m=await(await fetch('https://archive.org/metadata/'+d.identifier)).json();return m.files.filter(f=>/\.mp3$/i.test(f.name)&&!/64kb/i.test(f.name)&&f.title).map(f=>({name:f.title,src:`https://archive.org/download/${d.identifier}/${encodeURIComponent(f.name)}`,from:'LibriVox'}))}catch(e){return[]}}));return r.flat()})(),
+  (async()=>{const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`filetype:audio ${last}`,gsrnamespace:6,gsrlimit:50,prop:'videoinfo',viprop:'url|size|derivatives'});
+   return Object.values(j.query?.pages||{}).filter(p=>isReading(p)&&names(p.title,name)).map(p=>{const v=p.videoinfo[0],mp3=v.derivatives?.find(d=>d.type?.includes('mpeg'));return{name:p.title.replace(/^File:/,''),src:mp3?mp3.src:v.url,from:'Wikimedia Commons'}})})()
  ]).then(r=>{if(r.some(x=>x.status==='rejected'))audioCache.delete(name);return r.flatMap(x=>x.value||[])});
  audioCache.set(name,p);return p}
 const audioTitles=async name=>(await audioTracks(name)).map(t=>t.name);
@@ -547,8 +554,8 @@ function translation(box,item,live){const k=key(item),zone=el('div'),found=el('d
 /* audio */
 const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const has=(hay,needle)=>(' '+norm(hay)+' ').includes(' '+norm(needle)+' ');
-async function commons(item){const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`filetype:audio ${short(item.t)} ${item.a.split(' ').pop()}`,gsrnamespace:6,gsrlimit:8,prop:'videoinfo',viprop:'url|derivatives'});
- return Object.values(j.query?.pages||{}).filter(p=>has(p.title,short(item.t))).map(p=>{const v=p.videoinfo[0],mp3=v.derivatives?.find(d=>d.type?.includes('mpeg'));return{name:p.title.replace(/^File:/,''),src:mp3?mp3.src:v.url,from:'Wikimedia Commons'}})}
+async function commons(item){const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`filetype:audio ${short(item.t)} ${item.a.split(' ').pop()}`,gsrnamespace:6,gsrlimit:20,prop:'videoinfo',viprop:'url|size|derivatives'});
+ return Object.values(j.query?.pages||{}).filter(p=>isReading(p)&&has(p.title,short(item.t))).map(p=>{const v=p.videoinfo[0],mp3=v.derivatives?.find(d=>d.type?.includes('mpeg'));return{name:p.title.replace(/^File:/,''),src:mp3?mp3.src:v.url,from:'Wikimedia Commons'}})}
 async function librivox(item){const last=item.a.split(' ').pop();
  const j=await(await fetch('https://archive.org/advancedsearch.php?'+new URLSearchParams({q:`collection:librivoxaudio AND (creator:(${last}) OR description:(${last}))`,'fl[]':'identifier',rows:25,output:'json'}))).json();
  const found=await Promise.all(j.response.docs.map(async d=>{try{const m=await(await fetch('https://archive.org/metadata/'+d.identifier)).json();
@@ -623,7 +630,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 35'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 36'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({home,lists,listen,day,settings}[b.dataset.t],true)});
