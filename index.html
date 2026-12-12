@@ -7,11 +7,11 @@
 <style>
 :root{color-scheme:dark;--bg:#0f0e14;--fg:#ede6da;--card:#1a1822;--ac:#d9b36c;--mu:#9b93a6;--ln:#2e2a3a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;background:radial-gradient(120% 50% at 50% 0,#2a1d38 0,var(--bg) 70%) no-repeat var(--bg);color:var(--fg);font:17px/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
-h1{font:600 32px/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 50% at 50% 0,#2a1d38 0,var(--bg) 70%) no-repeat var(--bg);color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
+h1{font:600 1.8824rem/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
 details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
-h2{font-size:12px;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
+h2{font-size:0.7059rem;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:10px 15px}
 input,select,textarea{width:100%;margin:5px 0;outline:none}textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:10px 15px}input:focus{border-color:var(--ac)}
 button:active{transform:scale(.98)}
@@ -19,15 +19,16 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:8px 0;padding:14px 16px}
 .flag{flex:none;display:flex;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px var(--ln)}
 .tabs .flag{justify-content:center;width:27px;margin:3px auto}.tabs button{min-width:0;padding-left:2px;padding-right:2px}
-.row .t{flex:1;font:18px/1.35 "Iowan Old Style",Palatino,Georgia,serif}
-.row small{display:block;color:var(--mu);font:14px/1.4 -apple-system,system-ui,sans-serif}
-.row .y{color:var(--ac);font-size:13px;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
+.row .t{flex:1;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}
+.row small{display:block;color:var(--mu);font:0.8235rem/1.4 -apple-system,system-ui,sans-serif}
+.row .y{color:var(--ac);font-size:0.7647rem;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .tabs{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:4px}.tabs button{flex:1;border:0;background:none}.tabs button.p{background:var(--ac)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(20,18,27,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
-nav button{flex:1;border:0;background:none;color:var(--mu);font-size:14px;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
-.poem{font:20px/1.75 "Iowan Old Style",Palatino,Georgia,serif;overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
-.w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:15px}
+nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
+.poem{font:1.1765rem/1.75 "Iowan Old Style",Palatino,Georgia,serif;overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
+.w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
+html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
 </style></head><body>
 <main id="v"></main>
 <nav><button data-t="home">Auteurs</button><button data-t="lists">Listes</button><button data-t="day">Du jour</button><button data-t="settings">Réglages</button></nav>
@@ -293,9 +294,13 @@ const oneList=n=>box=>{if(!S.lists[n]){box.append(el('p',{},'Liste supprimée.')
 const day=async(box,live)=>{const all=Object.values(S.lists).flat(),d=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
  if(all.length)return poem(all[d%all.length])(box,live);
  box.append(el('h1',{},'Poème du jour'),el('p',{},'Ajoutez des poèmes à vos listes : l’un d’eux sera proposé chaque jour.'))};
+const SIZES=[['Petit',15],['Normal',17],['Grand',20],['Très grand',23]];
+const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]===S.size)?S.size:17)+'px';
+applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
- file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;save();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
+ file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
+ box.append(el('h1',{},'Réglages'),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({home,lists,day,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
