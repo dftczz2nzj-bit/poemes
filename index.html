@@ -12,7 +12,7 @@ h1{font:600 26px Georgia,serif;margin:4px 0 14px}h2{font-size:14px;color:var(--m
 button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:10px;padding:9px 13px}
 input,select{width:100%;margin:4px 0}button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}
 .row{display:block;width:100%;text-align:left;margin:6px 0}.row small{display:block;color:var(--mu)}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tabs button{flex:1}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
 nav button{flex:1;border:0;background:none}nav button.on{color:var(--ac);font-weight:600}
 .poem{font:19px/1.65 Georgia,serif;overflow-wrap:break-word}.poem a{color:inherit;text-decoration:none}
@@ -71,12 +71,32 @@ const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  S.authors.forEach(a=>box.append(row(a.n,a.l==='fr'?'en français':'en anglais',()=>show(author(a)))));
  const name=el('input',{placeholder:'Nom d’un auteur'}),lang=el('select',{},el('option',{value:'fr'},'Wikisource en français'),el('option',{value:'en'},'Wikisource en anglais'));
  box.append(el('h2',{},'Ajouter un auteur'),name,lang,btn('Ajouter',()=>{const n=name.value.trim();if(!n)return;S.authors.push({n,l:lang.value,c:[]});save();draw()},'p'))};
-const author=a=>box=>{box.append(el('h1',{},a.n));
- const q=el('input',{placeholder:'Titre d’un poème ou d’un recueil',type:'search'});
+const author=a=>async(box,live)=>{box.append(el('h1',{},a.n));
+ const zone=el('div'),tabs=el('div',{class:'bar tabs'});
+ const choose=name=>{a.tab=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.n===name));zone.replaceChildren();(name==='poemes'?allPoems:collections)(a,zone,()=>live()&&a.tab===name)};
+ [['recueils','Par recueil'],['poemes','Par poème']].forEach(([n,t])=>{const b=btn(t,()=>choose(n));b.dataset.n=n;tabs.append(b)});
+ box.append(tabs,zone);choose(a.tab||'recueils')};
+function collections(a,box){const q=el('input',{placeholder:'Titre d’un poème ou d’un recueil',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
  box.append(q,btn('Chercher sur Wikisource',go,'p'),el('h2',{},'Recueils'));
  a.c.forEach(t=>box.append(row(t,null,()=>show(collection(a,t)))));
- if(!a.c.length)box.append(el('p',{class:'mu'},'Cherchez un recueil, puis touchez « Ajouter aux recueils ».'))};
+ if(!a.c.length)box.append(el('p',{class:'mu'},'Cherchez un recueil, puis touchez « Ajouter aux recueils ».'))}
+const index=new Map();
+async function contents(a,title){const k=a.l+':'+a.n+':'+title;if(index.has(k))return index.get(k);
+ let p=await page(a.l,title);
+ if(!p){const r=await search(a.l,`${title} ${a.n.split(' ').pop()}`);if(r[0])p=await page(a.l,r[0])}
+ if(!p)throw Error('page introuvable');
+ const {sub,other}=links(p),found=(sub.length?sub:other).map(t=>({t,from:title}));index.set(k,found);return found}
+async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes…');box.append(wait);
+ const r=await Promise.allSettled(a.c.map(t=>contents(a,t)));if(!live())return;wait.remove();
+ const seen=new Map();r.flatMap(x=>x.value||[]).forEach(x=>{if(!/\/(Texte entier|Table des matières|Contents)$/i.test(x.t))seen.set(x.t,x)});
+ const poems=[...seen.values()].sort((x,y)=>short(x.t).localeCompare(short(y.t),a.l));
+ const failed=a.c.filter((t,i)=>r[i].status==='rejected');
+ if(failed.length)box.append(el('p',{class:'mu'},'Recueils non chargés : '+failed.join(', ')));
+ if(!poems.length){box.append(el('p',{},'Aucun poème trouvé. Ouvrez un recueil ou utilisez la recherche.'));return}
+ const q=el('input',{placeholder:`Filtrer ${poems.length} poèmes`,type:'search'}),list=el('div');
+ const fill=()=>list.replaceChildren(...poems.filter(x=>norm(short(x.t)).includes(norm(q.value))).map(x=>row(short(x.t),x.from,()=>show(poem({l:a.l,t:x.t,a:a.n})))));
+ q.oninput=fill;fill();box.append(q,list)}
 const results=(a,q)=>async(box,live)=>{box.append(el('h1',{},'Résultats'));const r=await search(a.l,`${q} ${a.n.split(' ').pop()}`);if(!live())return;
  if(!r.length)box.append(el('p',{},'Aucun résultat.'));r.forEach(t=>box.append(row(short(t),t,()=>show(collection(a,t)))))};
 const collection=(a,title)=>async(box,live)=>{const wait=el('p',{},'Chargement…');box.append(wait);
