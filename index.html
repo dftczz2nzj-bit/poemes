@@ -31,6 +31,9 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .source{display:flex;gap:2px;margin-right:auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:2px}
 .top{flex-wrap:wrap}
 .flag img{display:block;object-fit:cover}.tabs{flex-wrap:wrap}.tabs button{min-width:46px}
+.dock{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 62px);display:flex;gap:6px;align-items:center;background:#1c1a19;border:1px solid var(--ln);border-radius:16px;padding:6px 8px;z-index:5}
+.dock[hidden]{display:none}.dock .now{flex:1;min-width:0}.dock span,.dock small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dock span{font-size:.8824rem}.dock small{font-size:.7059rem;color:var(--mu)}.dock button{min-width:44px;height:44px;padding:0 10px}
+body.playing{padding-bottom:calc(env(safe-area-inset-bottom) + 160px)}.row.p small{color:#17131d}
 .row .t{flex:1;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}
 .row small{display:block;color:var(--mu);font:0.8235rem/1.4 -apple-system,system-ui,sans-serif}
 .row .y{color:var(--ac);font-size:0.7647rem;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
@@ -43,7 +46,7 @@ nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;p
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
 </style></head><body>
 <main id="v"></main>
-<nav><button data-t="home">Auteurs</button><button data-t="lists">Listes</button><button data-t="day">Du jour</button><button data-t="settings">Réglages</button></nav>
+<nav><button data-t="home">Auteurs</button><button data-t="lists">Listes</button><button data-t="listen">Écouter</button><button data-t="day">Du jour</button><button data-t="settings">Réglages</button></nav>
 <script>
 const SEED=[
 {n:'Charles Baudelaire',l:'fr',c:['Les Fleurs du mal (1861)','Les Épaves','Petits poèmes en prose']},
@@ -290,15 +293,17 @@ function longPress(e,fn){let timer,x,y,fired=false;const stop=()=>clearTimeout(t
  ['pointerup','pointercancel','pointerleave'].forEach(n=>e.addEventListener(n,stop));
  e.addEventListener('click',v=>{if(fired){fired=false;v.stopPropagation();v.preventDefault()}},true);
  e.addEventListener('contextmenu',v=>v.preventDefault())}
-/* titres des enregistrements existants pour un auteur (LibriVox et Wikimedia Commons) */
+/* enregistrements existants pour un auteur (LibriVox et Wikimedia Commons) */
 const audioCache=new Map();
-function audioTitles(name){if(audioCache.has(name))return audioCache.get(name);const last=name.split(' ').pop();
+function audioTracks(name){if(audioCache.has(name))return audioCache.get(name);const last=name.split(' ').pop();
  const p=Promise.allSettled([
-  (async()=>{const j=await(await fetch('https://archive.org/advancedsearch.php?'+new URLSearchParams({q:`collection:librivoxaudio AND (creator:(${last}) OR description:(${last}))`,'fl[]':'identifier',rows:25,output:'json'}))).json();
-   const r=await Promise.all(j.response.docs.map(async d=>{try{const m=await(await fetch('https://archive.org/metadata/'+d.identifier)).json();return m.files.filter(f=>/\.mp3$/i.test(f.name)&&f.title).map(f=>f.title)}catch(e){return[]}}));return r.flat()})(),
-  (async()=>{const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',list:'search',srsearch:`filetype:audio ${last}`,srnamespace:6,srlimit:50});return j.query.search.map(x=>x.title)})()
+  (async()=>{const j=await(await fetch('https://archive.org/advancedsearch.php?'+new URLSearchParams({q:`collection:librivoxaudio AND creator:(${last})`,'fl[]':'identifier',rows:25,output:'json'}))).json();
+   const r=await Promise.all(j.response.docs.map(async d=>{try{const m=await(await fetch('https://archive.org/metadata/'+d.identifier)).json();return m.files.filter(f=>/\.mp3$/i.test(f.name)&&!/64kb/i.test(f.name)&&f.title).map(f=>({name:f.title,src:`https://archive.org/download/${d.identifier}/${encodeURIComponent(f.name)}`,from:'LibriVox'}))}catch(e){return[]}}));return r.flat()})(),
+  (async()=>{const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`filetype:audio ${last}`,gsrnamespace:6,gsrlimit:40,prop:'videoinfo',viprop:'url|derivatives'});
+   return Object.values(j.query?.pages||{}).filter(p=>p.videoinfo).map(p=>{const v=p.videoinfo[0],mp3=v.derivatives?.find(d=>d.type?.includes('mpeg'));return{name:p.title.replace(/^File:/,''),src:mp3?mp3.src:v.url,from:'Wikimedia Commons'}})})()
  ]).then(r=>{if(r.some(x=>x.status==='rejected'))audioCache.delete(name);return r.flatMap(x=>x.value||[])});
  audioCache.set(name,p);return p}
+const audioTitles=async name=>(await audioTracks(name)).map(t=>t.name);
 function poemList(items,{meta,placeholder}={}){const root=el('div'),list=el('div'),q=el('input',{type:'search',placeholder:placeholder||'Filtrer par titre','aria-label':'Filtrer par titre'}),status=el('p',{class:'mu'},'Recherche des versions audio…'),filters=el('div',{class:'bar tabs'});
  let mode='all';const heard=new Set();
  const hasAudio=i=>heard.has(key(i))||!!S.audio[key(i)]?.length;
@@ -415,6 +420,41 @@ async function audio(box,item,live){const k=key(item),zone=el('div');box.append(
   catch(e){alert('Micro indisponible ou non autorisé.')}});
  if(saved)mine.append(el('audio',{controls:'',src:URL.createObjectURL(saved)}));mine.append(toggle)}
 
+/* lecteur audio : la lecture continue d'un onglet à l'autre */
+const player_=new Audio();let queue=[],at=-1,source='';
+const dock=el('div',{class:'dock',hidden:''});document.body.append(dock);
+function playAt(i){if(!queue[i])return;at=i;const t=queue[i];player_.src=t.src;player_.play().catch(()=>paint());
+ if('mediaSession'in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:t.sub});
+  navigator.mediaSession.setActionHandler('previoustrack',()=>playAt(at-1));navigator.mediaSession.setActionHandler('nexttrack',()=>playAt(at+1))}
+ paint()}
+function paint(){const t=queue[at];dock.hidden=!t;document.body.classList.toggle('playing',!!t);if(!t)return;
+ dock.replaceChildren(el('div',{class:'now'},el('span',{},t.name),el('small',{},`${t.sub} · ${at+1} / ${queue.length}`)),
+  el('button',{'aria-label':'Précédent',onclick:()=>playAt(at-1)},'‹‹'),el('button',{class:'p',onclick:()=>player_.paused?player_.play():player_.pause()},player_.paused?'Lire':'Pause'),el('button',{'aria-label':'Suivant',onclick:()=>playAt(at+1)},'››'));
+ document.querySelectorAll('.track').forEach(b=>b.classList.toggle('p',b.dataset.src===t.src))}
+player_.onplay=player_.onpause=paint;player_.onended=()=>playAt(at+1);player_.onerror=()=>{if(at<queue.length-1)playAt(at+1)};
+document.addEventListener('play',e=>{player_.pause()},true);
+/* les enregistrements d'une liste de poèmes : ma lecture, mes liens, puis le web */
+async function listTracks(items){const out=[];
+ for(const i of items){const sub=i.a,name=short(i.t),mine=await db('rec','readonly',s=>s.get(key(i))).catch(()=>null);
+  if(mine){out.push({name,sub:sub+' · ma lecture',src:URL.createObjectURL(mine)});continue}
+  if(S.audio[key(i)]?.length){out.push({name,sub,src:S.audio[key(i)][0]});continue}
+  const t=norm(name).length>3&&(await audioTracks(i.a)).find(x=>has(x.name,name));if(t)out.push({name,sub:sub+' · '+t.from,src:t.src})}
+ return out}
+const listen=async(box,live)=>{box.append(el('h1',{},'Écouter'));
+ const pickS=el('select',{'aria-label':'Que voulez-vous écouter ?'},el('option',{value:''},'Que voulez-vous écouter ?'),
+  el('optgroup',{label:'Mes listes'},...Object.keys(S.lists).map(n=>el('option',{value:'l:'+n},n))),
+  el('optgroup',{label:'Un auteur'},...S.authors.map(a=>el('option',{value:'a:'+a.n},a.n)))),out=el('div');
+ pickS.value=source;box.append(pickS,out);
+ const load_=async()=>{const v=source=pickS.value;out.replaceChildren();if(!v)return;out.append(el('p',{class:'mu'},'Recherche des enregistrements…'));
+  const name=v.slice(2);let tracks=[],note='';
+  try{if(v[0]==='a')tracks=(await audioTracks(name)).map(t=>({name:t.name,sub:name+' · '+t.from,src:t.src}));
+   else{const items=S.lists[name]||[];tracks=await listTracks(items);note=`${tracks.length} poème(s) sur ${items.length} avec un enregistrement.`}}
+  catch(e){out.replaceChildren(el('p',{},'La recherche a échoué. Vérifiez la connexion.'));return}
+  if(!live()||pickS.value!==v)return;
+  const start=i=>{queue=tracks;playAt(i)};
+  out.replaceChildren(note?el('p',{class:'mu'},note):'',tracks.length?el('div',{class:'bar'},btn('Tout écouter',()=>start(0),'p'),btn('Au hasard',()=>{queue=[...tracks].sort(()=>Math.random()-.5);playAt(0)})):el('p',{},'Aucun enregistrement trouvé. Vous pouvez enregistrer votre lecture depuis la page d’un poème.'),
+   ...tracks.map((t,i)=>{const b=row(t.name,t.sub,()=>start(i));b.classList.add('track');b.dataset.src=t.src;if(queue[at]?.src===t.src)b.classList.add('p');return b}))};
+ pickS.onchange=load_;if(source)load_()};
 const lists=box=>{box.append(el('h1',{},'Mes listes'));
  const every=Object.values(S.lists).flat();if(every.length){const u=[...new Map(every.map(i=>[key(i),i])).values()];box.append(el('div',{class:'bar'},btn('Un poème au hasard',()=>lucky(()=>poem(fresh(u,key))),'p')))}
  Object.entries(S.lists).forEach(([n,l])=>box.append(row(n,l.length+' poème(s)',()=>show(oneList(n)))));
@@ -434,7 +474,7 @@ const settings=box=>{const file=el('input',{type:'file',accept:'.json,applicatio
  box.append(el('h1',{},'Réglages'),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({home,lists,day,settings}[b.dataset.t],true)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({home,lists,listen,day,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
