@@ -30,6 +30,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .chip{display:flex;align-items:center;gap:6px;border:0;background:none;padding:8px 10px;font-size:.8824rem}
 .source{display:flex;gap:2px;margin-right:auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:2px}
 .top{flex-wrap:wrap}
+.flag img{display:block;object-fit:cover}.noflag{width:27px;height:18px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mu)}
 .row .t{flex:1;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}
 .row small{display:block;color:var(--mu);font:0.8235rem/1.4 -apple-system,system-ui,sans-serif}
 .row .y{color:var(--ac);font-size:0.7647rem;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
@@ -119,6 +120,7 @@ function randomPoem(a){const b=btn('Un poème au hasard',async()=>{b.disabled=tr
   const x=any(all);lucky(()=>{const y=fresh(all,v=>v.t);return poem({l:a.l,t:y.t,a:a.n,c:y.from})})},'p');return b}
 const LANGS={fr:'Français',en:'Anglais',de:'Allemand',it:'Italien',es:'Espagnol',pt:'Portugais',la:'Latin'};
 const band=(c,h)=>c.map((x,i)=>h?`<path fill="${x[0]}" d="M0 ${x[1]}h24v${x[2]}H0z"/>`:`<path fill="${x}" d="M${i*8} 0h8v16H${i*8}z"/>`).join('');
+const COUNTRY={Q142:'fr',Q145:'en',Q21:'en',Q29:'es',Q183:'de'};
 const FLAGS={pt:'<path fill="#c8202f" d="M0 0h24v16H0z"/><path fill="#1c7a43" d="M0 0h9.6v16H0z"/><circle cx="9.6" cy="8" r="3" fill="#f2c230"/>',
 la:'<path fill="#8e1f1f" d="M0 0h24v16H0z"/><text x="12" y="10.3" font-size="6.4" font-family="Georgia,serif" text-anchor="middle" fill="#f2c94c">SPQR</text>',fr:band(['#1f3f94','#f4f4f4','#d8343f']),it:band(['#168a4a','#f4f4f4','#d0333d']),
 de:band([['#111',0,5.34],['#c8202f',5.33,5.34],['#f2c230',10.66,5.34]],true),es:band([['#b91f2e',0,4],['#f4c22b',4,8],['#b91f2e',12,4]],true),
@@ -135,27 +137,44 @@ function oldFlag(l,b){if(!Number.isFinite(b))return;
  if(l==='de'&&b<1806)return['Saint-Empire',base('#f2c230')+'<path fill="#111" d="M12 2l1.5 2.2L15 3.5l-.6 2.2L20 3l-1.5 3.5L20 7l-3 1.500 2 2-4-.5-1.200 1.500L15 14l-3-1.500L9 14l1.200-2.500L9 10l-4 .5 2-2L4 7l1.5-.5L4 3l5.600 2.700L9 3.500l1.500.7Z"/>']}
 function flag(l,b){const old=oldFlag(l,b),name=(LANGS[l]||l)+(old?', '+old[0]:''),e=el('span',{class:'flag',role:'img','aria-label':name,title:name});e.innerHTML=`<svg viewBox="0 0 24 16" width="27" height="18">${old?old[1]:FLAGS[l]||''}</svg>`;return e}
 let langFilter='';
+/* drapeau d'un auteur : bannière d'époque, sinon drapeau actuel du pays de naissance */
+const flagKey=a=>{const b=birth(a),c=a.info?.country;return oldFlag(COUNTRY[c?.id],b)?.[0]||c?.id||''};
+function authorFlag(a){const b=birth(a),c=a.info?.country,old=oldFlag(COUNTRY[c?.id],b),name=old?.[0]||c?.name||'Pays de naissance inconnu';
+ const e=el('span',{class:'flag',role:'img','aria-label':name,title:name});
+ if(old)e.innerHTML=`<svg viewBox="0 0 24 16" width="27" height="18">${old[1]}</svg>`;
+ else if(c?.flag)e.append(el('img',{src:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(c.flag)+'?width=80',alt:'',width:'27',height:'18'}));
+ else e.append(el('span',{class:'noflag'},'?'));return e}
+/* complète en arrière-plan le pays des auteurs pas encore renseignés */
+const tried=new Set();let enriching=false;
+async function enrich(){if(enriching)return;enriching=true;let changed=false;
+ for(const a of[...S.authors]){if(a.info?.v===2||tried.has(a))continue;tried.add(a);
+  try{if(!a.w){const t=await findAuthors(a.l,a.n),exact=t.find(x=>norm(x.replace(/^[^:]+:/,''))===norm(a.n))||SEEDPAGE[a.n];if(!exact)continue;await link(a,exact)}
+   const i=await wikipedia(a);if(i){a.info=i;adopt(a);changed=true}}catch(e){}}
+ enriching=false;const q=$.querySelector('input[type=search]');if(changed&&stack.length===1&&stack[0]===home&&!q?.value&&document.activeElement!==q)draw()}
+const SEEDPAGE={'W. B. Yeats':'Author:William Butler Yeats','T. S. Eliot':'Author:Thomas Stearns Eliot'};
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
- const used=[...new Set(S.authors.map(a=>a.l))];if(!used.includes(langFilter))langFilter='';
- if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(l=>{const b=btn(l?'':'Tous',()=>{langFilter=l;draw()},l===langFilter?'p':'');if(l){b.append(flag(l));b.setAttribute('aria-label',LANGS[l])}b.setAttribute('aria-pressed',l===langFilter);return b})));
+ const used=[...new Map(S.authors.filter(a=>flagKey(a)).map(a=>[flagKey(a),a])).keys()];if(!used.includes(langFilter))langFilter='';
+ if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(k=>{const b=btn(k?'':'Tous',()=>{langFilter=k;draw()},k===langFilter?'p':'');
+  if(k){const f=authorFlag(S.authors.find(a=>flagKey(a)===k));b.append(f);b.setAttribute('aria-label',f.getAttribute('aria-label'))}b.setAttribute('aria-pressed',k===langFilter);return b})));
  const find=el('input',{type:'search',placeholder:'Rechercher dans mes auteurs','aria-label':'Rechercher dans mes auteurs'}),list=el('div');
  const favs=a=>(S.lists['Favoris']||[]).filter(i=>byName(i.a)===a).length;
  const year0=a=>{const b=birth(a);return Number.isFinite(b)?b:9999};
  const ORDER={added:null,date:(x,y)=>year0(x)-year0(y),lang:(x,y)=>(LANGS[x.l]||x.l).localeCompare(LANGS[y.l]||y.l,'fr')||x.n.localeCompare(y.n,'fr'),fav:(x,y)=>favs(y)-favs(x)||x.n.localeCompare(y.n,'fr')};
  const order=el('select',{'aria-label':'Trier les auteurs'},...[['added','Tri : ordre d’ajout'],['date','Tri : par date (du plus ancien)'],['lang','Tri : par langue'],['fav','Tri : par nombre de favoris']].map(([v,t])=>el('option',{value:v},t)));
  order.value=S.sort in ORDER?S.sort:'added';order.onchange=()=>{S.sort=order.value;save();fill()};
- const fill=()=>{const found=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));
+ const fill=()=>{const found=S.authors.filter(a=>(!langFilter||flagKey(a)===langFilter)&&norm(a.n).includes(norm(find.value)));
   if(ORDER[order.value])found.sort(ORDER[order.value]);
-  list.replaceChildren(...found.map(a=>{const life=a.info?.life||LIFE[a.n],n=favs(a),r=row(a.n,order.value==='fav'?[life,n+(n>1?' favoris':' favori')].filter(Boolean).join(' · '):life,()=>show(author(a)));r.prepend(flag(a.l,birth(a)));const c=colour(a);if(c)r.style.boxShadow='inset 6px 0 0 '+c;return r}));
+  list.replaceChildren(...found.map(a=>{const life=a.info?.life||LIFE[a.n],n=favs(a),r=row(a.n,order.value==='fav'?[life,n+(n>1?' favoris':' favori')].filter(Boolean).join(' · '):life,()=>show(author(a)));r.prepend(authorFlag(a));const c=colour(a);if(c)r.style.boxShadow='inset 6px 0 0 '+c;return r}));
   if(!found.length)list.append(el('p',{class:'mu'},'Aucun auteur trouvé. Vous pouvez l’ajouter ci-dessous.'))};
- find.oninput=fill;fill();box.append(find,order,el('div',{class:'bar'},btn('Un auteur au hasard',()=>{const l=S.authors.filter(a=>(!langFilter||a.l===langFilter)&&norm(a.n).includes(norm(find.value)));if(l.length)lucky(()=>author(fresh(l,a=>a.n)))},'p')),list);
- const name=el('input',{placeholder:'Nom d’un auteur'}),lang=el('select',{},...Object.entries(LANGS).map(([v,t])=>el('option',{value:v},'Wikisource : '+t.toLowerCase())));
- const found=el('div');
- box.append(el('h2',{},'Ajouter un auteur'),name,lang,btn('Chercher l’auteur',async()=>{const n=name.value.trim();if(!n)return;found.replaceChildren(el('p',{},'Recherche…'));
-  try{const a={n,l:lang.value,c:[]},t=await findAuthors(a.l,n);
-   const add=w=>{if(w)link(a,w);S.authors.push(a);save();show(author(a))};
-   found.replaceChildren(...(t.length?pick(a,t,add):[el('p',{class:'mu'},'Aucune page d’auteur trouvée. Essayez l’autre langue.')]),btn('Ajouter sans lien',()=>add()))}
-  catch(e){found.replaceChildren(el('p',{},'La recherche a échoué. Vérifiez la connexion.'))}},'p'),found)};
+ find.oninput=fill;fill();box.append(find,order,el('div',{class:'bar'},btn('Un auteur au hasard',()=>{const l=S.authors.filter(a=>(!langFilter||flagKey(a)===langFilter)&&norm(a.n).includes(norm(find.value)));if(l.length)lucky(()=>author(fresh(l,a=>a.n)))},'p')),list);
+ const name=el('input',{placeholder:'Nom d’un auteur','aria-label':'Nom d’un auteur'}),found=el('div');
+ const add=async(a,w)=>{found.replaceChildren(el('p',{},'Ajout…'));
+  if(w){await link(a,w);try{const i=await wikipedia(a);if(i){a.info=i;adopt(a)}}catch(e){}}S.authors.push(a);save();show(author(a))};
+ box.append(el('h2',{},'Ajouter un auteur'),name,btn('Chercher l’auteur',async()=>{const n=name.value.trim();if(!n)return;found.replaceChildren(el('p',{},'Recherche…'));
+  let failed=0,hit=null;for(const l of['fr','en','de','it','es','pt','la']){try{const t=await findAuthors(l,n);if(t.length){hit={l,t};break}}catch(e){failed++}}
+  if(hit)found.replaceChildren(...pick({l:hit.l},hit.t,w=>add({n,l:hit.l,c:[]},w)),btn('Ajouter sans lien',()=>add({n,l:hit.l,c:[]})));
+  else found.replaceChildren(el('p',{class:'mu'},failed?'La recherche a échoué. Vérifiez la connexion.':'Aucune page d’auteur trouvée. Essayez le nom complet.'),btn('Ajouter sans lien',()=>add({n,l:'fr',c:[]})))},'p'),found);
+ enrich()};
 /* page d'auteur Wikisource et fiche Wikipédia */
 /* numéro de l'espace « Auteur » propre à chaque Wikisource (l'allemand n'en a pas) */
 async function authorSpace(l){const j=await api(ws(l),{action:'query',meta:'siteinfo',siprop:'namespaces'});
@@ -169,6 +188,16 @@ async function authorWorks(a){const p=await page(a.l,a.w);if(!p)throw Error('pag
   if(/^[^ /]+:(?! )/.test(t)||seen.has(t))return;seen.add(t);
   out.push({t,section,y:e.closest('li,dd,p,tr')?.textContent.match(/\((1[5-9]\d\d|20\d\d)\)/)?.[1]})});
  return out}
+const QLANG={Q150:'fr',Q1860:'en',Q188:'de',Q652:'it',Q1321:'es',Q5146:'pt',Q397:'la'};
+/* valeur actuelle d'une propriété Wikidata : préférée, sinon sans date de fin */
+const best=c=>{const l=(c||[]).filter(x=>x.rank!=='deprecated'&&x.mainsnak?.datavalue);return(l.find(x=>x.rank==='preferred')||l.filter(x=>!x.qualifiers?.P582).pop()||l.pop())?.mainsnak.datavalue.value};
+const entity=async id=>(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|labels',languages:'fr'})).entities[id];
+/* pays du lieu de naissance, à défaut la nationalité */
+async function birthCountry(e){const place=best(e.claims?.P19)?.id,id=(place&&best((await entity(place)).claims?.P17)?.id)||best(e.claims?.P27)?.id;if(!id)return null;
+ const c=await entity(id);return{id,name:c.labels?.fr?.value||'',flag:best(c.claims?.P41)||''}}
+/* la langue d'origine suit Wikidata ; l'affichage reste en français quand la page existe */
+function adopt(a){const sites=sitesOf(a),list=a.info?.native||[],l=list.includes(a.l)?a.l:list.find(x=>sites[x]);
+ const shown=a.cur||(sites.fr?'fr':l);if(l&&l!==a.l&&sites[l])setOrigin(a,l);a.cur=shown;save()}
 async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'pageprops',titles:a.w});
  const id=Object.values(j.query.pages)[0]?.pageprops?.wikibase_item;if(!id)return null;
  const e=(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|sitelinks'})).entities[id];
@@ -177,6 +206,8 @@ async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'page
  const lang=e.sitelinks?.frwiki?'fr':'en',title=e.sitelinks?.[lang+'wiki']?.title,info={b:n('P569'),life:!y('P569')?'':y('P570')?`${y('P569')} – ${y('P570')}`:n('P569')<1900?`né en ${y('P569')}`:`${y('P569')} – `};
  if(title){const r=await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g,'_'))}`);
   if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page}}
+ info.v=2;info.native=['P6886','P1412','P103'].flatMap(k=>(e.claims?.[k]||[]).map(c=>QLANG[c.mainsnak?.datavalue?.value?.id])).filter(Boolean);
+ info.country=await birthCountry(e).catch(()=>null);
  info.sites={};Object.entries(e.sitelinks||{}).forEach(([k,v])=>{const l=k.match(/^(\w+)wikisource$/)?.[1];if(LANGS[l])info.sites[l]=v.title});
  return info}
 function pick(a,titles,done){return titles.map(t=>row(t.replace(/^[^:]+:/,''),'Wikisource : '+(LANGS[a.l]||a.l).toLowerCase(),()=>done(t)))}
@@ -186,15 +217,13 @@ const sitesOf=a=>({...a.info?.sites,...a.manual,[a.l]:a.w});
 function view(a,l){if(l===a.l)return a;a.v??={};const v=a.v[l]??={n:a.n,l,c:[]};v.n=a.n;v.w=sitesOf(a)[l];return v}
 function setOrigin(a,l){const sites=sitesOf(a);a.v??={};a.v[a.l]={n:a.n,l:a.l,w:a.w,c:a.c,auto:a.auto};const v=a.v[l];delete a.v[l];
  a.manual={...a.manual,...(a.w?{[a.l]:a.w}:{})};a.l=l;a.w=sites[l];a.c=v?.c||[];a.auto=v?.auto||false;a.cur=l;save()}
-function addSite(a,box){const o=el('select',{'aria-label':'Langue d’origine'},...Object.entries(LANGS).map(([v,t])=>el('option',{value:v},t)));o.value=a.l;o.onchange=()=>{setOrigin(a,o.value);draw()};
- box.append(el('details',{},el('summary',{},'Langue d’origine'),el('p',{class:'mu'},'Celle du drapeau et des textes originaux.'),o))}
 async function profile(a,box,live){
  if(!a.w){const t=await findAuthors(a.l,a.n);if(!live())return;
   const exact=t.find(x=>norm(x.replace(/^[^:]+:/,''))===norm(a.n));
   if(exact)await link(a,exact);
   else{if(t.length)box.append(el('h2',{},'Quel auteur est-ce ?'),...pick(a,t,async w=>{await link(a,w);draw()}));
    else box.append(el('p',{class:'mu'},'Aucune page d’auteur trouvée sur ce Wikisource. Essayez le nom complet.'));return}}
- if(!a.info||a.info.b===undefined||!a.info.sites){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;save()}}
+ if(a.info?.v!==2){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
  if(!live())return;
  if(a.info?.life)box.append(el('p',{class:'mu'},a.info.life));
  if(a.info?.text||a.info?.url)box.append(el('details',{},el('summary',{},'Biographie'),a.info.text?el('p',{},a.info.text):null,
@@ -209,7 +238,7 @@ async function works(a,box,live){if(!a.w)return;const wait=el('p',{class:'mu'},'
 const author=a=>async(box,live)=>{tint(a);box.append(el('h1',{},a.n));
  const head=el('div');box.append(head);await profile(a,head,live).catch(()=>head.append(el('p',{class:'mu'},'Fiche non chargée. Vérifiez la connexion.')));if(!live())return;tint(a);
  const langs=a.l==='fr'?['fr']:['fr',a.l],body=el('div');
- if(!langs.includes(a.cur))a.cur=a.l;
+ if(!langs.includes(a.cur))a.cur=sitesOf(a).fr?'fr':a.l;
  const render=async()=>{const mine=a.cur,v=view(a,mine),alive=()=>live()&&a.cur===mine,zone=el('div'),tabs=el('div',{class:'bar tabs'});
   if(mine!==a.l&&!v.w){body.replaceChildren(el('p',{class:'mu'},'Recherche de la page en français…'));
    const t=await findAuthors('fr',a.n).catch(()=>[]);if(!alive())return;const w=t.find(x=>has(x,a.n.split(' ').pop()));
@@ -221,7 +250,7 @@ const author=a=>async(box,live)=>{tint(a);box.append(el('h1',{},a.n));
   langs.forEach(l=>{const b=el('button',{class:l===a.cur?'chip p':'chip','aria-pressed':String(l===a.cur),onclick:()=>{a.cur=l;save();[...chips.children].forEach(c=>{c.classList.toggle('p',c===b);c.setAttribute('aria-pressed',String(c===b))});render()}},flag(l),LANGS[l]);chips.append(b)});
   const top=box.querySelector('.top');if(top)top.firstChild.after(chips);else box.prepend(chips)}
  box.append(body);render();
- addSite(a,box);box.append(el('div',{class:'bar'},btn('Retirer cet auteur',()=>{if(confirm('Retirer « '+a.n+' » ?')){S.authors=S.authors.filter(x=>x!==a);save();back()}})))};
+ box.append(el('div',{class:'bar'},btn('Retirer cet auteur',()=>{if(confirm('Retirer « '+a.n+' » ?')){S.authors=S.authors.filter(x=>x!==a);save();back()}})))};
 function collections(a,box,live){const q=el('input',{placeholder:'Titre d’un poème ou d’un recueil',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
  box.append(q,btn('Chercher sur Wikisource',go,'p'),el('h2',{},'Recueils'));
