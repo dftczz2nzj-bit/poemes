@@ -76,7 +76,7 @@ const short=t=>t.split('/').pop();
 const OK=new Set('P DIV SPAN BR I EM B STRONG SUP SUB H2 H3 H4 UL OL LI DL DT DD TABLE TBODY TR TD BLOCKQUOTE HR SMALL BIG CENTER POEM'.split(' '));
 function clean(n){const out=document.createDocumentFragment();n.childNodes.forEach(c=>{
  if(c.nodeType===3){out.append(c.textContent);return}
- if(c.nodeType!==1||c.matches('style,script,.ws-noexport,.noprint,.pagenum,.ws-pagenum,#headertemplate,.headertemplate,.ws-header,.mw-editsection,.reference,.references,.licenseContainer,.licenseBanner,.navbox,#toc'))return;
+ if(c.nodeType!==1||c.matches('style,script,.ws-noexport,.noprint,.pagenum,.ws-pagenum,#headertemplate,.headertemplate,.ws-header,.mw-editsection,.reference,.references,.licenseContainer,.licenseBanner,.navbox,#toc,.ws-year,#ws-data'))return;
  if(!OK.has(c.tagName)){out.append(clean(c));return}
  const e=document.createElement(c.tagName);for(const k of['textAlign','marginLeft','textIndent','paddingLeft','fontVariant','fontStyle'])if(c.style[k])e.style[k]=c.style[k];
  e.append(clean(c));out.append(e)});return out}
