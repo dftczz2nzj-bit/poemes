@@ -1,21 +1,29 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Poèmes">
+<meta name="theme-color" content="#0f0e14"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Poèmes">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone.png">
 <title>Mes poèmes</title>
 <style>
-:root{--bg:#faf6ee;--fg:#27211c;--card:#fff;--ac:#6b2d3c;--mu:#837769;--ln:#e6ddd0}
-@media(prefers-color-scheme:dark){:root{--bg:#191614;--fg:#ece5da;--card:#24201d;--ac:#e0909f;--mu:#a2978a;--ln:#38322c}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 90px)}
-h1{font:600 26px Georgia,serif;margin:4px 0 14px}h2{font-size:14px;color:var(--mu);text-transform:uppercase;margin:22px 0 8px}
-button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:10px;padding:9px 13px}
-input,select{width:100%;margin:4px 0}button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}
-.row{display:block;width:100%;text-align:left;margin:6px 0}.row small{display:block;color:var(--mu)}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tabs button{flex:1}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
-nav button{flex:1;border:0;background:none}nav button.on{color:var(--ac);font-weight:600}
-.poem{font:19px/1.65 Georgia,serif;overflow-wrap:break-word}.poem a{color:inherit;text-decoration:none}
+:root{color-scheme:dark;--bg:#0f0e14;--fg:#ede6da;--card:#1a1822;--ac:#d9b36c;--mu:#9b93a6;--ln:#2e2a3a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 50% at 50% 0,#2a1d38 0,var(--bg) 70%) no-repeat var(--bg);color:var(--fg);font:17px/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
+h1{font:600 32px/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
+h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
+h2{font-size:12px;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:10px 15px}
+input,select{width:100%;margin:5px 0;outline:none}input:focus{border-color:var(--ac)}
+button:active{transform:scale(.98)}
+button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:600}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:8px 0;padding:14px 16px}
+.row .t{flex:1;font:18px/1.35 "Iowan Old Style",Palatino,Georgia,serif}
+.row small{display:block;color:var(--mu);font:14px/1.4 -apple-system,system-ui,sans-serif}
+.row .y{color:var(--ac);font-size:13px;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tabs{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:4px}.tabs button{flex:1;border:0;background:none}.tabs button.p{background:var(--ac)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(20,18,27,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
+nav button{flex:1;border:0;background:none;color:var(--mu);font-size:14px;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
+.poem{font:20px/1.75 "Iowan Old Style",Palatino,Georgia,serif;overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:15px}
 </style></head><body>
 <main id="v"></main>
@@ -32,7 +40,14 @@ let S=load('poemes',{authors:SEED,lists:{'Favoris':[],'À apprendre':[]},audio:{
 const save=()=>{try{localStorage.setItem('poemes',JSON.stringify(S))}catch(e){alert('Impossible d’enregistrer sur cet appareil.')}};
 const $=document.getElementById('v');
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e}
-const row=(t,sub,fn)=>el('button',{class:'row',onclick:fn},t,sub?el('small',{},sub):null);
+const row=(t,sub,fn,y)=>el('button',{class:'row',onclick:fn},el('span',{class:'t'},t,sub?el('small',{},sub):null),y?el('span',{class:'y'},String(y)):null);
+/* années de publication des recueils, et dates des auteurs */
+const YEARS={'Les Fleurs du mal (1857)':1857,'Les Fleurs du mal (1861)':1861,'Les Fleurs du mal (1868)':1868,'Les Épaves':1866,'Petits poèmes en prose':1869,'Les Chimères':1854,'Odelettes':1853,
+'La Tapisserie de Notre Dame':1913,'La Tapisserie de sainte Geneviève et de Jeanne d’Arc':1912,'Ève (Péguy)':1913,'Ève':1913,'Le Porche du mystère de la deuxième vertu':1911,
+'The Wind Among the Reeds':1899,'Responsibilities and Other Poems':1916,'The Wild Swans at Coole':1919,'The Tower':1928,'In the Seven Woods':1903,
+'Prufrock and Other Observations':1917,'Poems (Eliot)':1920,'The Waste Land':1922};
+const LIFE={'Charles Baudelaire':'1821 – 1867','Gérard de Nerval':'1808 – 1855','Charles Péguy':'1873 – 1914','W. B. Yeats':'1865 – 1939','T. S. Eliot':'1888 – 1965'};
+const year=t=>t?(YEARS[t]||YEARS[t.split('/')[0]]||t.match(/\((1[5-9]\d\d|20\d\d)\)/)?.[1]):undefined;
 const btn=(t,fn,c='')=>el('button',{class:c,onclick:fn},t);
 
 /* stockage local des textes et enregistrements */
@@ -68,7 +83,7 @@ function clean(n){const out=document.createDocumentFragment();n.childNodes.forEa
 
 /* écrans */
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
- S.authors.forEach(a=>box.append(row(a.n,a.l==='fr'?'en français':'en anglais',()=>show(author(a)))));
+ S.authors.forEach(a=>box.append(row(a.n,[LIFE[a.n],a.l==='fr'?'en français':'en anglais'].filter(Boolean).join(' · '),()=>show(author(a)))));
  const name=el('input',{placeholder:'Nom d’un auteur'}),lang=el('select',{},el('option',{value:'fr'},'Wikisource en français'),el('option',{value:'en'},'Wikisource en anglais'));
  box.append(el('h2',{},'Ajouter un auteur'),name,lang,btn('Ajouter',()=>{const n=name.value.trim();if(!n)return;S.authors.push({n,l:lang.value,c:[]});save();draw()},'p'))};
 const author=a=>async(box,live)=>{box.append(el('h1',{},a.n));
@@ -79,7 +94,7 @@ const author=a=>async(box,live)=>{box.append(el('h1',{},a.n));
 function collections(a,box){const q=el('input',{placeholder:'Titre d’un poème ou d’un recueil',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
  box.append(q,btn('Chercher sur Wikisource',go,'p'),el('h2',{},'Recueils'));
- a.c.forEach(t=>box.append(row(t,null,()=>show(collection(a,t)))));
+ [...a.c].sort((x,y)=>(year(x)||9999)-(year(y)||9999)).forEach(t=>box.append(row(t.replace(/ \((\d{4}|Péguy|Eliot)\)$/,''),null,()=>show(collection(a,t)),year(t))));
  if(!a.c.length)box.append(el('p',{class:'mu'},'Cherchez un recueil, puis touchez « Ajouter aux recueils ».'))}
 const index=new Map();
 async function contents(a,title){const k=a.l+':'+a.n+':'+title;if(index.has(k))return index.get(k);
@@ -95,7 +110,7 @@ async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes
  if(failed.length)box.append(el('p',{class:'mu'},'Recueils non chargés : '+failed.join(', ')));
  if(!poems.length){box.append(el('p',{},'Aucun poème trouvé. Ouvrez un recueil ou utilisez la recherche.'));return}
  const q=el('input',{placeholder:`Filtrer ${poems.length} poèmes`,type:'search'}),list=el('div');
- const fill=()=>list.replaceChildren(...poems.filter(x=>norm(short(x.t)).includes(norm(q.value))).map(x=>row(short(x.t),x.from,()=>show(poem({l:a.l,t:x.t,a:a.n})))));
+ const fill=()=>list.replaceChildren(...poems.filter(x=>norm(short(x.t)).includes(norm(q.value))).map(x=>row(short(x.t),x.from.replace(/ \((\d{4}|Péguy|Eliot)\)$/,''),()=>show(poem({l:a.l,t:x.t,a:a.n,c:x.from})),year(x.from))));
  q.oninput=fill;fill();box.append(q,list)}
 const results=(a,q)=>async(box,live)=>{box.append(el('h1',{},'Résultats'));const r=await search(a.l,`${q} ${a.n.split(' ').pop()}`);if(!live())return;
  if(!r.length)box.append(el('p',{},'Aucun résultat.'));r.forEach(t=>box.append(row(short(t),t,()=>show(collection(a,t)))))};
@@ -103,10 +118,10 @@ const collection=(a,title)=>async(box,live)=>{const wait=el('p',{},'Chargement�
  let p=await page(a.l,title);
  if(!p){const r=await search(a.l,`${title} ${a.n.split(' ').pop()}`);if(r[0])p=await page(a.l,r[0])}
  if(!live())return;wait.remove();if(!p){box.append(el('p',{},'Page introuvable. Utilisez la recherche.'));return}
- const {sub,other}=links(p),item=t=>({l:a.l,t,a:a.n});
+ const {sub,other}=links(p),item=t=>({l:a.l,t,a:a.n,c:year(title)?title:p.title});
  box.append(el('h1',{},p.title),el('div',{class:'bar'},btn('Lire cette page',()=>show(poem(item(p.title))),'p'),
   a.c.includes(title)?btn('Retirer des recueils',()=>{a.c=a.c.filter(x=>x!==title);save();draw()}):btn('Ajouter aux recueils',()=>{a.c.push(p.title);save();draw()})));
- sub.forEach(t=>box.append(row(short(t),null,()=>show(poem(item(t))))));
+ sub.forEach(t=>box.append(row(short(t),null,()=>show(poem(item(t))),year(t)||year(item(t).c))));
  if(other.length){box.append(el('h2',{},sub.length?'Autres liens':'Poèmes et liens'));other.forEach(t=>box.append(row(short(t),null,()=>show(collection(a,t)))))}};
 const same=(x,y)=>x.l===y.l&&x.t===y.t, key=i=>i.l+':'+i.t;
 const poem=item=>async(box,live)=>{const wait=el('p',{},'Chargement…');box.append(wait);
@@ -114,7 +129,8 @@ const poem=item=>async(box,live)=>{const wait=el('p',{},'Chargement…');box.app
  if(!html){const p=await page(item.l,item.t);if(!p)throw Error('page introuvable');const d=el('div');d.append(clean(p.doc.body));html=d.innerHTML;db('txt','readwrite',s=>s.put(html,key(item))).catch(()=>{})}
  if(!live())return;wait.remove();
  const text=el('div',{class:'poem',lang:item.l});text.append(clean(new DOMParser().parseFromString(html,'text/html').body));
- box.append(el('h1',{},short(item.t)),el('p',{class:'mu'},item.a));
+ const from=item.c||item.t.split('/')[0],y=year(from)||year(item.t),written=text.textContent.trim().match(/\n\s*(1[5-9]\d\d)\.?$/)?.[1];
+ box.append(el('h1',{},short(item.t)),el('p',{class:'mu'},[item.a,y?`${from.replace(/ \((\d{4}|Péguy|Eliot)\)$/,'')}, ${y}`:null,written?`daté de ${written}`:null].filter(Boolean).join(' · ')));
  const chips=el('div',{class:'bar'});Object.keys(S.lists).forEach(n=>{const has=S.lists[n].some(x=>same(x,item));
   chips.append(btn((has?'✓ ':'+ ')+n,()=>{S.lists[n]=has?S.lists[n].filter(x=>!same(x,item)):[...S.lists[n],item];save();draw()},has?'p':''))});
  let level=0;const names=['Apprendre par cœur','Masque : léger','Masque : moyen','Masque : total'];
@@ -159,7 +175,7 @@ const lists=box=>{box.append(el('h1',{},'Mes listes'));
  Object.entries(S.lists).forEach(([n,l])=>box.append(row(n,l.length+' poème(s)',()=>show(oneList(n)))));
  box.append(btn('+ Nouvelle liste',()=>{const n=prompt('Nom de la liste')?.trim();if(n&&!S.lists[n]){S.lists[n]=[];save();draw()}},'p'))};
 const oneList=n=>box=>{if(!S.lists[n]){box.append(el('p',{},'Liste supprimée.'));return}box.append(el('h1',{},n));
- S.lists[n].forEach(i=>box.append(row(short(i.t),i.a,()=>show(poem(i)))));
+ S.lists[n].forEach(i=>box.append(row(short(i.t),i.a,()=>show(poem(i)),year(i.c)||year(i.t))));
  box.append(el('div',{class:'bar'},btn('Supprimer la liste',()=>{if(confirm('Supprimer « '+n+' » ?')){delete S.lists[n];save();back()}})))};
 const day=async(box,live)=>{const all=Object.values(S.lists).flat(),d=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
  if(all.length)return poem(all[d%all.length])(box,live);
