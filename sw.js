@@ -1,4 +1,4 @@
-const C='poemes-v25', F=['./','index.html','manifest.webmanifest','icone.png'];
+const C='poemes-v26', F=['./','index.html','manifest.webmanifest','icone.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
