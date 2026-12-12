@@ -138,7 +138,9 @@ function oldFlag(l,b){if(!Number.isFinite(b))return;
 function flag(l,b){const old=oldFlag(l,b),name=(LANGS[l]||l)+(old?', '+old[0]:''),e=el('span',{class:'flag',role:'img','aria-label':name,title:name});e.innerHTML=`<svg viewBox="0 0 24 16" width="27" height="18">${old?old[1]:FLAGS[l]||''}</svg>`;return e}
 let langFilter='';
 /* drapeau d'un auteur : bannière d'époque, sinon drapeau actuel du pays de naissance */
-function authorFlag(a){const b=birth(a),c=a.info?.country,old=oldFlag(COUNTRY[c?.id],b),name=old?.[0]||c?.name||'Pays de naissance inconnu';
+/* avant l'unité italienne, pas de drapeau commun : Florence a son lys rouge */
+const florence=['République de Florence',base('#f4f4f4')+'<path fill="#c8202f" transform="translate(12 8) scale(2)" d="M0-3.6C1.3-2.4 1.3-.8 0 .7C-1.3-.8-1.3-2.4 0-3.6ZM.4.8C.6-1.4 3-1.9 2.8.4C2.3-.5 1.2-.1 1 1ZM-.4.8C-.6-1.4-3-1.9-2.8.4C-2.3-.5-1.2-.1-1 1ZM-1.7.8h3.4v.8h-3.4ZM-.4 1.6h.8L1.2 3L0 2.5L-1.2 3Z"/>'];
+function authorFlag(a){const b=birth(a),c=a.info?.country,old=c?.place==='Q2044'&&b>=500&&b<1861?florence:oldFlag(COUNTRY[c?.id],b),name=old?.[0]||c?.name||'Pays de naissance inconnu';
  const e=el('span',{class:'flag',role:'img','aria-label':name,title:name});
  if(old)e.innerHTML=`<svg viewBox="0 0 24 16" width="27" height="18">${old[1]}</svg>`;
  else if(c?.flag)e.append(el('img',{src:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(c.flag)+'?width=80',alt:'',width:'27',height:'18'}));
@@ -146,7 +148,7 @@ function authorFlag(a){const b=birth(a),c=a.info?.country,old=oldFlag(COUNTRY[c?
 /* complète en arrière-plan le pays des auteurs pas encore renseignés */
 const tried=new Set();let enriching=false;
 async function enrich(){if(enriching)return;enriching=true;let changed=false;
- for(const a of[...S.authors]){if((a.info?.v===3&&a.info.country)||tried.has(a))continue;tried.add(a);
+ for(const a of[...S.authors]){if((a.info?.v===4&&a.info.country)||tried.has(a))continue;tried.add(a);
   try{if(!a.w){const t=await findAuthors(a.l,a.n),exact=t.find(x=>norm(x.replace(/^[^:]+:/,''))===norm(a.n))||SEEDPAGE[a.n];if(!exact)continue;await link(a,exact)}
    const i=await wikipedia(a);if(i){a.info=i;adopt(a);changed=true}}catch(e){}}
  enriching=false;const q=$.querySelector('input[type=search]');if(changed&&stack.length===1&&stack[0]===home&&!q?.value&&document.activeElement!==q)draw()}
@@ -193,7 +195,7 @@ const best=c=>{const l=(c||[]).filter(x=>x.rank!=='deprecated'&&x.mainsnak?.data
 const entity=async id=>(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|labels',languages:'fr'})).entities[id];
 /* pays du lieu de naissance, à défaut la nationalité */
 async function birthCountry(e){const place=best(e.claims?.P19)?.id,id=(place&&best((await entity(place)).claims?.P17)?.id)||best(e.claims?.P27)?.id;if(!id)return null;
- const c=await entity(id);return{id,name:c.labels?.fr?.value||'',flag:best(c.claims?.P41)||''}}
+ const c=await entity(id);return{id,place,name:c.labels?.fr?.value||'',flag:best(c.claims?.P41)||''}}
 /* langue principale d'écriture : choix manuel, sinon Wikidata (celle du pays de naissance en priorité) */
 const CLANG={Q142:'fr',Q145:'en',Q21:'en',Q30:'en',Q27:'en',Q183:'de',Q38:'it',Q29:'es',Q241:'es',Q45:'pt'};
 function mainLang(a){const list=a.info?.native||[],c=CLANG[a.info?.country?.id];
@@ -210,7 +212,7 @@ async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'page
  if(title){const r=await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g,'_'))}`);
   if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page}}
  const langsOf=k=>(e.claims?.[k]||[]).map(c=>QLANG[c.mainsnak?.datavalue?.value?.id]).filter(Boolean);
- info.v=3;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
+ info.v=4;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
  info.country=await birthCountry(e).catch(()=>null);
  info.sites={};Object.entries(e.sitelinks||{}).forEach(([k,v])=>{const l=k.match(/^(\w+)wikisource$/)?.[1];if(LANGS[l])info.sites[l]=v.title});
  return info}
@@ -227,7 +229,7 @@ async function profile(a,box,live){
   if(exact)await link(a,exact);
   else{if(t.length)box.append(el('h2',{},'Quel auteur est-ce ?'),...pick(a,t,async w=>{await link(a,w);draw()}));
    else box.append(el('p',{class:'mu'},'Aucune page d’auteur trouvée sur ce Wikisource. Essayez le nom complet.'));return}}
- if(a.info?.v!==3||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
+ if(a.info?.v!==4||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
  if(!live())return;
  if(a.info?.life)box.append(el('p',{class:'mu'},a.info.life));
  if(a.info?.text||a.info?.url)box.append(el('details',{},el('summary',{},'Biographie'),a.info.text?el('p',{},a.info.text):null,
