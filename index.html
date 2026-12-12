@@ -26,6 +26,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .ic{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;z-index:9}
 .sheet{width:100%;max-height:80vh;overflow:auto;background:#1c1a19;border-radius:20px 20px 0 0;padding:4px 18px calc(env(safe-area-inset-bottom) + 14px)}
+.turn{justify-content:space-between;align-items:center;margin-top:24px}button:disabled{opacity:.35}
 .row .t{flex:1;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}
 .row small{display:block;color:var(--mu);font:0.8235rem/1.4 -apple-system,system-ui,sans-serif}
 .row .y{color:var(--ac);font-size:0.7647rem;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
@@ -261,10 +262,11 @@ function poemList(items,{meta,placeholder}={}){const root=el('div'),list=el('div
   b.innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${ICONS[n]}</svg>`;return b};
  function line(i){const box_=el('div',{class:'prow'});
   const refresh=()=>{const y=S.dates?.[key(i)]||year(i.c)||year(i.t),tags=Object.keys(S.lists).filter(n=>inList(n,i)&&!ICONS[n]);
-   const main=el('button',{class:'main',onclick:()=>show(poem(i))},el('span',{class:'t'},short(i.t)),el('small',{},[meta?meta(i):null,y,...tags,hasAudio(i)?'♪ Audio':null].filter(Boolean).join(' · ')));
+   const main=el('button',{class:'main',onclick:()=>show(poem(i,shown))},el('span',{class:'t'},short(i.t)),el('small',{},[meta?meta(i):null,y,...tags,hasAudio(i)?'♪ Audio':null].filter(Boolean).join(' · ')));
    box_.replaceChildren(main,...Object.keys(ICONS).filter(n=>S.lists[n]).map(n=>icon(n,i,refresh)))};
   refresh();longPress(box_,()=>chooser(i,fill));return box_}
- function fill(){const found=items.filter(i=>norm(short(i.t)).includes(norm(q.value))&&(mode==='all'||(mode==='list'?Object.keys(S.lists).some(n=>inList(n,i)):hasAudio(i))));
+ let shown=items;
+ function fill(){const found=shown=items.filter(i=>norm(short(i.t)).includes(norm(q.value))&&(mode==='all'||(mode==='list'?Object.keys(S.lists).some(n=>inList(n,i)):hasAudio(i))));
   list.replaceChildren(...found.map(line));if(!found.length)list.append(el('p',{class:'mu'},'Aucun poème avec ce filtre.'))}
  [['all','Tous'],['list','Dans une liste'],['audio','Avec audio']].forEach(([v,t])=>filters.append(el('button',{class:v===mode?'p':'',onclick:e=>{mode=v;[...filters.children].forEach(b=>b.classList.toggle('p',b===e.currentTarget));fill()}},t)));
  q.oninput=fill;fill();root.append(q,filters,el('p',{class:'mu'},'Appui long sur un poème : choisir la liste.'),status,list);
@@ -298,7 +300,16 @@ function wsYear(doc){const m=doc.querySelector('.ws-year,#ws-year')?.textContent
 async function fetchDate(item){const k=key(item);S.dates??={};if(k in S.dates)return S.dates[k];
  try{const p=await page(item.l,item.t);if(!p)return;S.dates[k]=wsYear(p.doc)||'';save();return S.dates[k]}catch(e){}}
 const same=(x,y)=>x.l===y.l&&x.t===y.t, key=i=>i.l+':'+i.t;
-const poem=item=>async(box,live)=>{tint(byName(item.a));const wait=el('p',{},'Chargement…');box.append(wait);
+/* poème précédent ou suivant : glisser le doigt, ou les boutons */
+function turner(box,text,item,seq,live){const bar=el('div',{class:'bar turn'});text.after(bar);
+ const ready=list=>{const i=list.findIndex(x=>same(x,item));if(i<0||list.length<2||!live())return;
+  const go=d=>{const next=list[i+d];if(!next)return;const f=poem(next,list);f.again=stack[stack.length-1].again;stack[stack.length-1]=f;draw()};
+  bar.replaceChildren(el('button',{onclick:()=>go(-1),...(i?{}:{disabled:''})},'‹ Précédent'),el('span',{class:'mu'},`${i+1} / ${list.length}`),el('button',{onclick:()=>go(1),...(i<list.length-1?{}:{disabled:''})},'Suivant ›'));
+  let x,y,on=false;
+  box.addEventListener('touchstart',e=>{const t=e.touches[0];x=t.clientX;y=t.clientY;on=e.touches.length===1&&x>30&&!e.target.closest('audio,input,textarea')},{passive:true});
+  box.addEventListener('touchend',e=>{if(!on)return;const t=e.changedTouches[0],dx=t.clientX-x;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(t.clientY-y))go(dx<0?1:-1)},{passive:true})};
+ if(seq)ready(seq);else if(item.c)contents({l:item.l,n:item.a},item.c).then(r=>ready(r.map(x=>({l:item.l,t:x.t,a:item.a,c:item.c})))).catch(()=>{})}
+const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));const wait=el('p',{},'Chargement…');box.append(wait);
  let html=await db('txt','readonly',s=>s.get(key(item))).catch(()=>null);
  if(!html){const p=await page(item.l,item.t);if(!p)throw Error('page introuvable');(S.dates??={})[key(item)]=wsYear(p.doc)||'';save();const d=el('div');d.append(clean(p.doc.body));html=d.innerHTML;db('txt','readwrite',s=>s.put(html,key(item))).catch(()=>{})}
  const wsDate=await fetchDate(item);
@@ -313,7 +324,7 @@ const poem=item=>async(box,live)=>{tint(byName(item.a));const wait=el('p',{},'Ch
   if(!text.querySelector('.w'))wrap(text);
   text.querySelectorAll('.w').forEach((w,i)=>w.classList.toggle('h',level===3||(level===2&&i%2===0)||(level===1&&i%5===2)))});
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
- box.append(chips,el('div',{class:'bar'},mem),text);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live)};
+ box.append(chips,el('div',{class:'bar'},mem),text);turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live)};
 function wrap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),all=[];while(w.nextNode())all.push(w.currentNode);
  all.forEach(n=>{if(!/\p{L}/u.test(n.textContent))return;const f=document.createDocumentFragment();
   n.textContent.split(/(\p{L}+)/u).forEach((s,i)=>f.append(i%2?el('span',{class:'w'},s):s));n.replaceWith(f)})}
