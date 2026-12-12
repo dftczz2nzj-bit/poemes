@@ -55,7 +55,7 @@ nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;p
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
 </style></head><body>
 <main id="v"></main>
-<nav><button data-t="home">Auteurs</button><button data-t="lists">Listes</button><button data-t="listen">Écouter</button><button data-t="day">Du jour</button><button data-t="settings">Réglages</button></nav>
+<nav><button data-t="explore">Explorer</button><button data-t="home">Auteurs</button><button data-t="lists">Listes</button><button data-t="listen">Écouter</button><button data-t="settings">Réglages</button></nav>
 <script>
 const SEED=[
 {n:'Charles Baudelaire',l:'fr',c:['Les Fleurs du mal (1861)','Les Épaves','Petits poèmes en prose']},
@@ -277,6 +277,7 @@ async function enrich(){if(enriching)return;enriching=true;let changed=false;
    const i=await wikipedia(a);if(i){a.info=i;adopt(a);changed=true}}catch(e){}}
  enriching=false;const q=$.querySelector('input[type=search]');if(changed&&stack.length===1&&stack[0]===home&&!q?.value&&document.activeElement!==q)draw()}
 const SEEDPAGE={'W. B. Yeats':'Author:William Butler Yeats','T. S. Eliot':'Author:Thomas Stearns Eliot'};
+async function addAuthor(a,w){if(w){await link(a,w);try{const i=await wikipedia(a);if(i){a.info=i;adopt(a)}}catch(e){}}S.authors.push(a);save();show(author(a))}
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  const used=[...new Set(S.authors.map(mainLang))];if(!used.includes(langFilter))langFilter='';
  if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(k=>{const b=btn(k?'':'Tous',()=>{langFilter=k;draw()},k===langFilter?'p':'');
@@ -296,8 +297,7 @@ const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  verse.onkeydown=e=>{if(e.key==='Enter')hunt()};
  box.append(el('h2',{},'Chercher un vers'),el('div',{class:'findbar'},verse,btn('Chercher',hunt,'p')));
  const name=el('input',{placeholder:'Son nom','aria-label':'Nom d’un auteur'}),found=el('div');
- const add=async(a,w)=>{found.replaceChildren(el('p',{},'Ajout…'));
-  if(w){await link(a,w);try{const i=await wikipedia(a);if(i){a.info=i;adopt(a)}}catch(e){}}S.authors.push(a);save();show(author(a))};
+ const add=(a,w)=>{found.replaceChildren(el('p',{},'Ajout…'));return addAuthor(a,w)};
  const seek=btn('Chercher',async()=>{const n=name.value.trim();if(!n)return;found.replaceChildren(el('p',{},'Recherche…'));
   let failed=0,hit=null;for(const l of['fr','en','de','it','es','pt','la']){try{const t=await findAuthors(l,n);if(t.length){hit={l,t};break}}catch(e){failed++}}
   if(hit)found.replaceChildren(...pick({l:hit.l},hit.t,w=>add({n,l:hit.l,c:[]},w)),btn('Ajouter sans lien',()=>add({n,l:hit.l,c:[]})));
@@ -531,6 +531,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));const wait=el('p',
  const wsDate=await fetchDate(item);
  if(!live())return;wait.remove();
  if(item.a&&S.seen?.[key(item)]!==item.a){(S.seen??={})[key(item)]=item.a;save()}
+ S.last={l:item.l,t:item.t,a:item.a,c:item.c};save();
  const text=el('div',{class:'poem',lang:item.l});text.append(clean(new DOMParser().parseFromString(html,'text/html').body));
  const from=item.c||item.t.split('/')[0],y=year(from)||year(item.t),shown=wsDate||y,written=text.textContent.trim().match(/\n\s*(1[5-9]\d\d)\.?$/)?.[1];
  box.append(el('h1',{},short(item.t)),el('p',{class:'mu'},[item.a||null,shown?`${from.replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,'')}, ${shown}${wsDate?' (Wikisource)':''}`:null,written?`daté de ${written}`:null,isPdb(item.t)?'PoetryDB':null].filter(Boolean).join(' · ')));
@@ -636,18 +637,41 @@ const oneList=n=>box=>{if(!S.lists[n]){box.append(el('p',{},'Liste supprimée.')
  if(S.lists[n].length)box.append(el('div',{class:'bar'},btn('Un poème au hasard de cette liste',()=>lucky(()=>S.lists[n]?.length?poem(fresh(S.lists[n],key)):null),'p')));
  if(S.lists[n].length)box.append(poemList(S.lists[n],{meta:i=>i.a}));else box.append(el('p',{class:'mu'},'Cette liste est vide.'));
  box.append(el('div',{class:'bar'},btn('Supprimer la liste',()=>{if(confirm('Supprimer « '+n+' » ?')){delete S.lists[n];save();back()}})))};
-const day=async(box,live)=>{const all=Object.values(S.lists).flat(),d=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
- if(all.length)return poem(all[d%all.length])(box,live);
- box.append(el('h1',{},'Poème du jour'),el('p',{},'Ajoutez des poèmes à vos listes : l’un d’eux sera proposé chaque jour.'))};
+const IDEAS=[['Paul Verlaine','fr'],['Arthur Rimbaud','fr'],['Stéphane Mallarmé','fr'],['Guillaume Apollinaire','fr'],['Victor Hugo','fr'],['Louise Labé','fr'],['Marceline Desbordes-Valmore','fr'],['François Villon','fr'],['Joachim du Bellay','fr'],['Jules Laforgue','fr'],
+ ['John Keats','en'],['Percy Bysshe Shelley','en'],['Emily Dickinson','en'],['Walt Whitman','en'],['William Blake','en'],['Rainer Maria Rilke','de'],['Friedrich Hölderlin','de'],['Giacomo Leopardi','it'],['Dante Alighieri','it'],['Federico García Lorca','es'],['Antonio Machado','es'],['Fernando Pessoa','pt']];
+/* un ordre qui change chaque jour, mais reste le même quand on revient sur l'écran */
+const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+let ideaPage=0;
+async function anyPoem(){const pool=[...S.authors].sort(()=>Math.random()-.5);
+ for(const a of pool.slice(0,4)){const v=view(a,a.cur||a.l),{poems}=await everyPoem(v);if(poems.length){const y=fresh(poems,x=>x.t);return{l:v.l,t:y.t,a:a.n,c:isPdb(y.t)?'PoetryDB':y.from}}}}
+const explore=box=>{box.append(el('h1',{},'Explorer'));
+ const draw1=btn('Un poème au hasard',async()=>{draw1.disabled=true;draw1.textContent='Tirage…';const my=token;
+  const go=async replace=>{const i=await anyPoem().catch(()=>null);if(!replace&&my!==token)return;
+   if(!i){alert('Aucun poème trouvé. Vérifiez la connexion ou ajoutez un auteur.');draw1.disabled=false;draw1.textContent='Un poème au hasard';return}
+   const f=poem(i);f.again=()=>go(true);if(replace){stack[stack.length-1]=f;draw()}else show(f)};
+  await go(false)},'p');
+ box.append(el('div',{class:'bar'},draw1));
+ const day=today(),saved=Object.values(S.lists).flat().filter(i=>!hidden(i.l,i.t));
+ const card=(title,i)=>box.append(el('h2',{},title),row(short(i.t),i.a||null,()=>show(poem(i))));
+ if(saved.length)card('Poème du jour',saved[day%saved.length]);
+ else box.append(el('h2',{},'Poème du jour'),el('p',{class:'mu'},'Ajoutez des poèmes à vos listes : l’un d’eux sera proposé chaque jour.'));
+ if(S.last&&!hidden(S.last.l,S.last.t))card('Reprendre',S.last);
+ const known=S.authors.map(a=>norm(a.n).split(' ').pop()),ideas=IDEAS.filter(([n])=>!known.includes(norm(n).split(' ').pop()))
+  .map((x,i)=>[x,(i*7919+day*104729)%1009]).sort((x,y)=>x[1]-y[1]).map(x=>x[0]),list=el('div');
+ const fill=()=>list.replaceChildren(...[0,1,2,3].slice(0,ideas.length).map(k=>{const[n,l]=ideas[(ideaPage*4+k)%ideas.length];
+  const r=row(n,LANGS[l]+' · toucher pour ajouter',async()=>{r.disabled=true;r.querySelector('small').textContent='Ajout…';
+   try{const t=await findAuthors(l,n),w=t.find(x=>has(x,n.split(' ').pop()))||t[0];if(!w)throw 0;await addAuthor({n,l,c:[]},w)}
+   catch(e){r.disabled=false;r.querySelector('small').textContent='Ajout impossible. Vérifiez la connexion et réessayez.'}});return r}));
+ if(ideas.length){fill();box.append(el('h2',{},'Auteurs à découvrir'),list,...(ideas.length>4?[el('div',{class:'bar'},btn('D’autres auteurs',()=>{ideaPage++;fill()}))]:[]))}};
 const SIZES=[['Petit',15],['Normal',17],['Grand',20],['Très grand',23]];
 const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]===S.size)?S.size:17)+'px';
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 39'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 40'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({home,lists,listen,day,settings}[b.dataset.t],true)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
