@@ -181,10 +181,15 @@ async function contents(a,title){const k=a.l+':'+a.n+':'+title;if(index.has(k))r
  if(!p){const r=await search(a.l,`${title} ${a.n.split(' ').pop()}`);if(r[0])p=await page(a.l,r[0])}
  if(!p)throw Error('page introuvable');
  const {sub,other}=links(p),found=(sub.length?sub:other.length>=5||!a.auto?other:[p.title]).map(t=>({t,from:title}));index.set(k,found);return found}
+/* « Livre 2 » avant « Livre 10 », chiffres romains compris ; les livres ou chants restent groupés par ouvrage */
+const PART='(?:Livre|Chant|Book|Canto|Tome|Partie|Buch|Libro)';
+function roman(r){const v={I:1,V:5,X:10,L:50,C:100};return[...r].reduce((n,c,i)=>n+(v[c]<(v[r[i+1]]||0)?-v[c]:v[c]),0)}
+function sortKey(x){const t=short(x.t).replace(new RegExp('^('+PART+' )?([IVXLC]+)(?=$|[.,:]| [-—–])'),(m,p,r)=>(p||'')+roman(r));
+ return new RegExp('^('+PART+' )?\\d').test(t)?x.from+' '+t:t}
 async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes…');box.append(wait);
  const r=await Promise.allSettled(a.c.map(t=>contents(a,t)));if(!live())return;wait.remove();
  const seen=new Map();r.flatMap(x=>x.value||[]).forEach(x=>{if(!/\/(Texte entier|Table des matières|Contents)$/i.test(x.t))seen.set(x.t,x)});
- const poems=[...seen.values()].sort((x,y)=>short(x.t).localeCompare(short(y.t),a.l));
+ const poems=[...seen.values()].sort((x,y)=>sortKey(x).localeCompare(sortKey(y),a.l,{numeric:true}));
  const failed=a.c.filter((t,i)=>r[i].status==='rejected');
  if(failed.length)box.append(el('p',{class:'mu'},'Recueils non chargés : '+failed.join(', ')));
  if(!poems.length){box.append(el('p',{},'Aucun poème trouvé. Ouvrez un recueil ou utilisez la recherche.'));return}
