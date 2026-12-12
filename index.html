@@ -110,7 +110,7 @@ function links(p){const seen=new Set(),sub=[],other=[];
   if(/^(Auteur|Author|Fichier|File|Page|Livre|Index|Catégorie|Category|Portail|Portal|Wikisource|Aide|Help|Modèle|Template|Spécial|Special|Discussion|Talk|Autor|Autore|Seite|Datei|Kategorie|Hilfe|Pagina|Página|Scriptor|Liber|Vicifons|Categoria|Categoría|Archivo|Aiuto|Ayuda|Indice|s):/i.test(t)||seen.has(t)||t===p.title)return;
   seen.add(t);(t.startsWith(p.title+'/')?sub:other).push(t)});
  return{sub,other}}
-const short=t=>t.split('/').pop();
+const short=t=>t.split('/').pop().replace(/^¶/,'');
 const OK=new Set('P DIV SPAN BR I EM B STRONG SUP SUB H2 H3 H4 UL OL LI DL DT DD TABLE TBODY TR TD BLOCKQUOTE HR SMALL BIG CENTER POEM'.split(' '));
 function clean(n){const out=document.createDocumentFragment();n.childNodes.forEach(c=>{
  if(c.nodeType===3){out.append(c.textContent);return}
@@ -240,6 +240,37 @@ function stripTitle(root,names){const bare=t=>norm(t.replace(/\([^)]*\)/g,'')).r
  /* les enveloppes devenues vides laisseraient un grand blanc */
  [...root.querySelectorAll('*')].reverse().forEach(e=>{if(!/^(BR|HR|TD)$/.test(e.tagName)&&!e.textContent.trim()&&!e.querySelector('br,hr')&&e.compareDocumentPosition(blocks[end]||root)&Node.DOCUMENT_POSITION_FOLLOWING)e.remove()});
  while(root.firstChild&&!root.firstChild.textContent.trim())root.firstChild.remove()}
+
+/* découper à ses intertitres une page qui contient tout un recueil. Une partie s'appelle « Page/¶Intertitre ». */
+const CUT='/¶',isPart=t=>t.includes(CUT),baseOf=t=>t.split(CUT)[0];
+const partsOf=(l,t)=>S.split?.[l+':'+t];
+function blocksOf(root){const out=[],walk=e=>[...e.childNodes].forEach(c=>{if(c.nodeType===3){if(c.textContent.trim())out.push(c)}
+  else if(c.nodeType===1){if(!/^H[2-4]$/.test(c.tagName)&&c.querySelector('p,div,h2,h3,h4,table,hr,center,ul,ol,dl,blockquote,poem'))walk(c);else out.push(c)}});walk(root);return out}
+function isHeading(n){const t=n.textContent.trim();if(!t||t.length>90)return false;if(/^([IVXLC]+|\d+)\.?$/.test(t))return true;
+ if((t.match(/\p{L}/gu)||[]).length>2&&t===t.toUpperCase())return true;
+ return n.nodeType===1&&(/^H[2-4]$/.test(n.tagName)||((n.tagName==='CENTER'||n.style.textAlign==='center')&&!n.querySelector('br')&&!/[,;]$/.test(t)))}
+function sections(html){const root=el('div');root.innerHTML=html;const out=[];let cur={head:[],body:[]};
+ blocksOf(root).forEach(n=>{if(isHeading(n)){if(cur.body.some(x=>x.textContent.trim())){out.push(cur);cur={head:[],body:[]}}cur.head.push(n)}else cur.body.push(n)});
+ if(cur.body.some(x=>x.textContent.trim()))out.push(cur);
+ const seen={};return out.map(x=>{let name=x.head.map(h=>[...h.childNodes].map(c=>c.textContent).join(' ').replace(/\s+/g,' ').trim()).join(' · ').replace(/\//g,'∕')||'Début';
+  if(name===name.toUpperCase()&&!/^[IVXLC\d .·]+$/.test(name))name=name[0]+name.slice(1).toLowerCase();
+  if(seen[name])name+=` (${++seen[name]})`;else seen[name]=1;
+  const box=el('div');[...x.head,...x.body].forEach(n=>box.append(n.cloneNode(true)));return{name,html:box.innerHTML}})}
+async function textOf(l,t){let html=await db('txt','readonly',s=>s.get(l+':'+t)).catch(()=>null);
+ if(!html||FICHE.test(html)){const p=await page(l,t);if(!p)throw Error('page introuvable');const div=el('div');div.append(clean(p.doc.body));html=div.innerHTML;db('txt','readwrite',s=>s.put(html,l+':'+t)).catch(()=>{})}return html}
+function splitBar(item){const b=el('button',{class:'ignore',onclick:async()=>{b.disabled=true;
+  try{const parts=sections(await textOf(item.l,item.t));
+   if(parts.length<2){alert('Aucun intertitre trouvé : je ne sais pas où découper ce texte.');return}
+   const list=parts.slice(0,8).map(x=>'• '+x.name).join('\n')+(parts.length>8?'\n…':'');
+   if(!confirm(`Diviser en ${parts.length} poèmes ?\n${list}`))return;
+   (S.split??={})[key(item)]=parts.map(x=>item.t+CUT+x.name);
+   const a=byName(item.a),v=a.l?view(a,item.l):null;if(v&&!v.c.includes(item.t))v.c.push(item.t);
+   if(S.kind)delete S.kind[key(item)];index.clear();save();draw()}
+  catch(e){alert('Découpage impossible. Vérifiez la connexion.')}finally{b.disabled=false}}});
+ b.innerHTML=svg('<path d="M4 6h16M4 18h16M4 12h3M10.500 12h3M17 12h3"/>')+'Diviser en poèmes';return b}
+function splitView(l,t,a,box){box.append(el('h1',{},label(t)),el('p',{class:'mu'},[a,'divisé en '+partsOf(l,t).length+' poèmes'].filter(Boolean).join(' · ')),
+ poemList(partsOf(l,t).map(x=>({l,t:x,a,c:t})),{meta:()=>null}),
+ el('div',{class:'bar'},btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()})))}
 
 /* écrans */
 const any=l=>l[Math.floor(Math.random()*l.length)];
@@ -417,7 +448,9 @@ function collections(a,box,live){const q=el('input',{placeholder:'Un titre',type
  if(!a.c.length)box.append(el('p',{class:'mu'},'Aucun recueil repéré. Ouvrez une œuvre ci-dessous puis touchez « Recueil » en bas de page.'));
  const more=el('div');box.append(more);works(a,more,live)}
 const index=new Map();
-async function contents(a,title){return(await rawContents(a,title)).filter(x=>!hidden(a.l,x.t))}
+async function contents(a,title){const cut=x=>partsOf(a.l,x.t)?.map(t=>({t,from:x.t}))||[x];
+ const own=partsOf(a.l,title);
+ return(own?own.map(t=>({t,from:title})):(await rawContents(a,title)).flatMap(cut)).filter(x=>!hidden(a.l,x.t))}
 async function rawContents(a,title,deep){const k=a.l+':'+a.n+':'+title;if(index.has(k))return index.get(k);
  if(kindOf(a.l,title)==='poem')return[{t:title,from:title}];
  let p=await page(a.l,title);
@@ -514,7 +547,8 @@ async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes
  box.append(poemList(poems.map(x=>({l:a.l,t:x.t,a:a.n,c:x.from})),{placeholder:`Filtrer ${poems.length} poèmes`,meta:i=>i.c===i.t?null:i.c.replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,'')}))}
 const results=(a,q)=>async(box,live)=>{box.append(el('h1',{},'Résultats'));const r=await search(a.l,`${q} ${a.n.split(' ').pop()}`);if(!live())return;
  if(!r.length)box.append(el('p',{},'Aucun résultat.'));r.filter(t=>!hidden(a.l,t)).forEach(t=>box.append(row(short(t),t,()=>show(collection(a,t)))))};
-const collection=(a,title)=>async(box,live)=>{if(kindOf(a.l,title)==='poem')return poem({l:a.l,t:title,a:a.n,c:title})(box,live);
+const collection=(a,title)=>async(box,live)=>{if(partsOf(a.l,title))return splitView(a.l,title,a.n,box);
+ if(kindOf(a.l,title)==='poem')return poem({l:a.l,t:title,a:a.n,c:title})(box,live);
  tint(byName(a.n));const wait=el('p',{},'Chargement…');box.append(wait);
  let p=await page(a.l,title);
  if(!p){const r=await search(a.l,`${title} ${a.n.split(' ').pop()}`);if(r[0])p=await page(a.l,r[0])}
@@ -528,7 +562,7 @@ const collection=(a,title)=>async(box,live)=>{if(kindOf(a.l,title)==='poem')retu
 /* année indiquée par Wikisource (métadonnées de la page ou en-tête) */
 function wsYear(doc){const m=doc.querySelector('.ws-year,#ws-year')?.textContent.match(/1[5-9]\d\d|20\d\d/);if(m)return m[0];
  return doc.querySelector('#headertemplate,.headertemplate,.ws-header')?.textContent.match(/\((1[5-9]\d\d|20\d\d)\)/)?.[1]}
-async function fetchDate(item){if(isPdb(item.t))return'';const k=key(item);S.dates??={};if(k in S.dates)return S.dates[k];
+async function fetchDate(item){if(isPdb(item.t))return'';if(isPart(item.t))item={...item,t:baseOf(item.t)};const k=key(item);S.dates??={};if(k in S.dates)return S.dates[k];
  try{const p=await page(item.l,item.t);if(!p)return;S.dates[k]=wsYear(p.doc)||'';save();return S.dates[k]}catch(e){}}
 const same=(x,y)=>x.l===y.l&&x.t===y.t, key=i=>i.l+':'+i.t;
 /* poème précédent ou suivant : glisser le doigt, ou les boutons */
@@ -540,8 +574,10 @@ function turner(box,text,item,seq,live){const bar=el('div',{class:'bar turn'});t
   box.addEventListener('touchstart',e=>{const t=e.touches[0];x=t.clientX;y=t.clientY;on=e.touches.length===1&&x>30&&!e.target.closest('audio,input,textarea')},{passive:true});
   box.addEventListener('touchend',e=>{if(!on)return;const t=e.changedTouches[0],dx=t.clientX-x;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(t.clientY-y))go(dx<0?1:-1)},{passive:true})};
  if(seq)ready(seq);else if(item.c&&!isPdb(item.t))contents({l:item.l,n:item.a},item.c).then(r=>ready(r.map(x=>({l:item.l,t:x.t,a:item.a,c:item.c})))).catch(()=>{})}
-const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));const wait=el('p',{},'Chargement…');box.append(wait);
+const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,item.t))return splitView(item.l,item.t,item.a,box);
+ const wait=el('p',{},'Chargement…');box.append(wait);
  let html=await db('txt','readonly',s=>s.get(key(item))).catch(()=>null);
+ if(!html&&isPart(item.t)){const part=sections(await textOf(item.l,baseOf(item.t))).find(x=>item.t===baseOf(item.t)+CUT+x.name);if(!part)throw Error('passage introuvable');html=part.html}
  if(!html&&isPdb(item.t)){html=await pdbText(item.t);db('txt','readwrite',s=>s.put(html,key(item))).catch(()=>{})}
  if(!html||FICHE.test(html)){const p=await page(item.l,item.t);if(!p)throw Error('page introuvable');(S.dates??={})[key(item)]=wsYear(p.doc)||'';save();const d=el('div');d.append(clean(p.doc.body));html=d.innerHTML;db('txt','readwrite',s=>s.put(html,key(item))).catch(()=>{})}
  const wsDate=await fetchDate(item);
@@ -564,7 +600,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));const wait=el('p',
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
  box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
- if(live())box.append(isPdb(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'))};
+ if(live())box.append(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))]))};
 function wrap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),all=[];while(w.nextNode())all.push(w.currentNode);
  all.forEach(n=>{if(!/\p{L}/u.test(n.textContent))return;const f=document.createDocumentFragment();
   n.textContent.split(/(\p{L}+)/u).forEach((s,i)=>f.append(i%2?el('span',{class:'w'},s):s));n.replaceWith(f)})}
@@ -728,7 +764,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 41'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 42'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
