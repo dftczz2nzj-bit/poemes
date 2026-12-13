@@ -1,4 +1,4 @@
-const C='poemes-v58', F=['./','index.html','manifest.webmanifest','icone.png'];
+const C='poemes-v59', F=['./','index.html','manifest.webmanifest','icone.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 /* tableaux et portraits : gardés d'une version à l'autre, pour les voir hors connexion */
