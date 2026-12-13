@@ -33,6 +33,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .turn{justify-content:space-between;align-items:center;margin-top:24px}button:disabled{opacity:.35}
 .chip{display:flex;align-items:center;gap:6px;border:0;background:none;padding:8px 10px;font-size:.8824rem}
 .source{display:flex;gap:2px;margin-right:auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:2px}
+.line{flex-wrap:nowrap;overflow-x:auto}.line button{flex:none;margin:0;white-space:nowrap}.line .hasard{margin-left:auto}
 .duo{flex-wrap:nowrap}.duo button{flex:1;min-width:0;margin:0;padding-left:6px;padding-right:6px;font-size:.9rem}
 .top{flex-wrap:wrap}.top:empty{display:none}.hasard{margin-left:auto}
 .hero{position:relative;height:calc(25vh + env(safe-area-inset-top));margin:calc(-1 * env(safe-area-inset-top) - 14px) -18px -34px;background:var(--card);overflow:hidden}
@@ -527,6 +528,7 @@ function sortKey(x){const t=short(x.t).replace(new RegExp('^('+PART+' )?([IVXLC]
 /* listes de poèmes : ajout rapide, appui long, dates, audio */
 const ICONS={'Favoris':'<path d="M12 20S3.500 15 3.500 8.800A4.600 4.600 0 0112 6.400a4.600 4.600 0 018.500 2.400C20.500 15 12 20 12 20z"/>','À lire':'<path d="M6 4h12v17l-6-4-6 4z"/>'};
 const svg=(d,fill)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
+const DICE='<path d="M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3z"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" stroke-width="2.8"/>';
 const LEARN='<path d="M2.500 9L12 4.500 21.500 9 12 13.500zM6.500 11.500V16c3.500 3 7.500 3 11 0v-4.500M21.500 9v6"/>';
 const HIDE='<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 110 6 3 3 0 010-6zM4 20L20 4"/>';
 const BOOK='<path d="M12 6.500C10 5 7 4.500 3.500 5v13c3.500-.5 6.500 0 8.500 1.500 2-1.5 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500v13"/>';
@@ -672,7 +674,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  if(item.c&&item.c!==item.t||item.t.includes('/'))bits.push(link(label(from).replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,''),()=>openBook({a:item.a,l:item.l,t:from})));
  if(shown)bits.push(shown+(wsDate?' (Wikisource)':''));if(written)bits.push('daté de '+written);if(isPdb(item.t))bits.push('PoetryDB');
  const by=el('p',{class:'mu by'},...bits.flatMap((x,i)=>i?[' · ',x]:[x]));
- box.append(el('h1',{},short(item.t)),by);const top=box.querySelector('.top');if(top)by.after(top);
+ box.append(el('h1',{},short(item.t)),by);
  const era=+String(shown||written||'').match(/1\d{3}|20\d\d/)?.[0]||(byName(item.a).info?.b?byName(item.a).info.b+35:0);
  artwork(box,banner,item,text.textContent,era,live);
  const chips=el('div',{class:'bar'});Object.keys(S.lists).forEach(n=>{const on=inList(n,item),d=n==='À apprendre'?LEARN:ICONS[n];
@@ -684,6 +686,9 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
   text.querySelectorAll('.w').forEach((w,i)=>w.classList.toggle('h',level===3||(level===2&&i%2===0)||(level===1&&i%5===2)))}});
  const show_=()=>{mem.innerHTML=svg(HIDE)+(level?`<sup>${level}</sup>`:'');mem.classList.toggle('p',!!level);mem.setAttribute('aria-label',names[level]);mem.title=names[level]};show_();
  chips.append(mem);
+ /* le tirage rejoint la même ligne, réduit à un dé */
+ const other=box.querySelector('.top .hasard');if(other){other.className='ic p hasard';other.innerHTML=svg(DICE);other.setAttribute('aria-label','Un autre au hasard');other.title='Un autre au hasard';chips.append(other)}
+ chips.classList.add('line');
  stripTitle(text,[item.t,item.c]);
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
  box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);layLines(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
@@ -1076,7 +1081,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 52'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 53'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
