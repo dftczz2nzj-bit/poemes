@@ -1,4 +1,4 @@
-const C='poemes-v72', F=['./','index.html','manifest.webmanifest','icone.png','garamond.woff2','garamond-italique.woff2'];
+const C='poemes-v73', F=['./','index.html','manifest.webmanifest','icone.png','garamond.woff2','garamond-italique.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 /* tableaux et portraits : gardés d'une version à l'autre, pour les voir hors connexion */
