@@ -33,6 +33,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .turn{justify-content:space-between;align-items:center;margin-top:24px}button:disabled{opacity:.35}
 .chip{display:flex;align-items:center;gap:6px;border:0;background:none;padding:8px 10px;font-size:.8824rem}
 .source{display:flex;gap:2px;margin-right:auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:2px}
+.duo{flex-wrap:nowrap}.duo button{flex:1;min-width:0;margin:0;padding-left:6px;padding-right:6px;font-size:.9rem}
 .top{flex-wrap:wrap}.top:empty{display:none}.hasard{margin-left:auto}
 .hero{position:relative;height:calc(25vh + env(safe-area-inset-top));margin:calc(-1 * env(safe-area-inset-top) - 14px) -18px -34px;background:var(--card);overflow:hidden}
 .hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -481,13 +482,14 @@ const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append
  queueMicrotask(portrait);await profile(a,head,live).catch(()=>head.append(el('p',{class:'mu'},'Fiche non chargée. Vérifiez la connexion.')));if(!live())return;tint(a);portrait();
  const langs=a.l==='fr'?['fr']:['fr',a.l],body=el('div');
  if(!langs.includes(a.cur))a.cur=sitesOf(a).fr?'fr':a.l;
+ const other=box.querySelector('.top .hasard');
  const render=async()=>{const mine=a.cur,v=view(a,mine),alive=()=>live()&&a.cur===mine,zone=el('div'),tabs=el('div',{class:'bar tabs'});
   if(mine!==a.l&&!v.w){body.replaceChildren(el('p',{class:'mu'},'Recherche de la page en français…'));
    const t=await findAuthors('fr',a.n).catch(()=>[]);if(!alive())return;const w=t.find(x=>has(x,a.n.split(' ').pop()));
    if(w){a.manual={...a.manual,fr:w};v.w=w;save()}}
   const choose=name=>{a.tab=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.n===name));zone.replaceChildren();(name==='poemes'?allPoems:collections)(v,zone,()=>alive()&&a.tab===name)};
   [['recueils','Par recueil'],['poemes','Par poème']].forEach(([n,t])=>{const b=btn(t,()=>choose(n));b.dataset.n=n;tabs.append(b)});
-  body.replaceChildren(mine!==a.l&&!v.w?el('p',{class:'mu'},'Pas de page d’auteur sur Wikisource en français. Vous pouvez chercher un titre.'):'',el('div',{class:'bar'},randomPoem(v)),tabs,zone);choose(a.tab==='poemes'?'poemes':'recueils')};
+  body.replaceChildren(mine!==a.l&&!v.w?el('p',{class:'mu'},'Pas de page d’auteur sur Wikisource en français. Vous pouvez chercher un titre.'):'',el('div',{class:'bar duo'},randomPoem(v),...(other?[other]:[])),tabs,zone);choose(a.tab==='poemes'?'poemes':'recueils')};
  if(langs.length>1){const chips=el('div',{class:'source',role:'group','aria-label':'Source des textes'});
   langs.forEach(l=>{const b=el('button',{class:l===a.cur?'chip p':'chip','aria-pressed':String(l===a.cur),onclick:()=>{a.cur=l;save();[...chips.children].forEach(c=>{c.classList.toggle('p',c===b);c.setAttribute('aria-pressed',String(c===b))});render()}},flag(l),LANGS[l]);chips.append(b)});
   const top=box.querySelector('.top');if(top)top.prepend(chips);else box.prepend(chips)}
@@ -806,6 +808,43 @@ async function handPicked(item){const c=choiceFor(item);if(!c)return null;const[
   if(!hit)hit=await ask({generator:'search',gsrsearch:(exact?query.slice(5).replace(/\.\w+$/,'').replace(/ - WGA\d+| - MAN/,'').replace(/ - /g,' '):query)+' filetype:bitmap',gsrnamespace:6,gsrlimit:20});
   if(!hit)return null;const v=hit.imageinfo[0];choicesFound.set(query,{id:'main'+hit.pageid,img:v.thumburl||v.url,url:v.descriptionurl,fixed:true,curated:true,v:2,title,painter,year,why})}
  return choicesFound.get(query)}
+/* ---- Gemini (facultatif) : il lit le poème et propose des tableaux, retrouvés ensuite sur Commons ----
+   la clé reste dans ce navigateur, hors des sauvegardes et du code */
+const geminiKey=()=>{try{return localStorage.getItem('gemini')||''}catch(e){return''}};
+const MODELS=['gemini-3.8-flash','gemini-4-hydrogen','gemini-3.5-flash-lite'];
+let geminiTrouble='';
+async function gemini(prompt){let last;
+ for(const m of MODELS){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},
+   body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
+  if(r.ok){const j=await r.json();return(j.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('')}
+  const detail=(await r.json().catch(()=>null))?.error?.message||'';last=Error(r.status===429?'quota gratuit atteint, réessayez plus tard':[400,401,403].includes(r.status)&&/key|auth|permission|credential/i.test(detail)?'clé refusée':'erreur '+r.status+(detail?' : '+detail.slice(0,120):''));
+  /* un modèle retiré ou saturé laisse la place au suivant */
+  if(![404,429,500,503].includes(r.status))break}
+ throw last}
+const plainText=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent;
+/* l'œuvre proposée n'est gardée que si Commons la connaît : même peintre, et les mots du titre */
+async function onCommons(w){const last=norm(w.painter).split(' ').pop();if(!last)return null;
+ for(const q of[w.search,`${w.painter} ${w.title_original||w.title_fr}`].filter(Boolean)){
+  const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:q+' filetype:bitmap',gsrnamespace:6,gsrlimit:15,prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:960});
+  const words=[w.title_original,w.title_en,w.title_fr].map(t=>norm(t||'').split(' ').filter(x=>x.length>3)).filter(l=>l.length);
+  const hit=Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index).find(p=>{const m=p.imageinfo?.[0]?.extmetadata||{};
+   const all=' '+norm([p.title,m.ObjectName?.value,m.Categories?.value,plainText(m.Artist?.value),plainText(m.ImageDescription?.value)].join(' '))+' ';
+   return p.imageinfo&&!/detail|détail/i.test(p.title)&&all.includes(' '+last+' ')&&(!words.length||words.some(l=>l.filter(x=>all.includes(x)).length>=Math.ceil(l.length/2)))});
+  if(hit){const v=hit.imageinfo[0];return{id:'g'+hit.pageid,img:v.thumburl||v.url,url:v.descriptionurl,fixed:true,gemini:true,v:2,title:w.title_fr||w.title_original,painter:w.painter,year:+w.year||0,why:w.reason||'Choisi par Gemini'}}}
+ return null}
+const geminiFound=new Map();
+function geminiPaintings(item,text){const k=key(item);if(!geminiFound.has(k))geminiFound.set(k,(async()=>{
+  const out=await gemini(`Tu choisis un tableau pour illustrer un poème. Lis-le vraiment : son sens, ses images, ses métaphores et son atmosphère comptent plus que les mots isolés. Privilégie, quand c'est pertinent, l'époque et l'entourage du poète.
+Propose 6 œuvres, la meilleure d'abord. Uniquement des œuvres qui existent avec certitude, dans le domaine public et présentes sur Wikimedia Commons. N'invente rien.
+Réponds par un tableau JSON d'objets : painter (nom complet), title_fr, title_en, title_original, year (nombre), reason (une phrase courte en français qui relie l'œuvre au poème), search (quelques mots pour la retrouver sur Wikimedia Commons : peintre et titre anglais ou original).
+Poète : ${item.a||'inconnu'}
+Titre : ${short(item.t)}
+Poème :
+${text.slice(0,5000)}`);
+  let list=JSON.parse(out.replace(/^```(json)?|```$/g,'').trim());list=Array.isArray(list)?list:list.works||[];
+  const r=await Promise.allSettled(list.slice(0,6).map(onCommons)),seen=new Set();geminiTrouble='';
+  return r.map(x=>x.value).filter(x=>x&&!seen.has(x.id)&&seen.add(x.id))})().catch(e=>{geminiTrouble=e.message;throw e}));
+ return geminiFound.get(k)}
 const found_=new Map();
 async function paintings(item,text,era){const k=key(item);if(found_.has(k))return found_.get(k);
  const direct=item.a?await Promise.allSettled([handPicked(item),inspired(item),illustrations(item)]):[];
@@ -821,8 +860,10 @@ async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};if
  if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : détails et changement');h.onclick=e=>{if(!e.target.closest('.back'))gallery(box,item,text,era,live)};
  /* un choix fait à la main remplace le tirage automatique, jamais le vôtre */
  if(choiceFor(item)&&!chosen?.manual&&!chosen?.curated){const mine=await handPicked(item).catch(()=>null);if(!live())return;if(mine){chosen=S.art[k]=mine;save()}}
+ const wantsGemini=geminiKey()&&!choiceFor(item)&&!chosen?.manual&&!chosen?.gemini;
+ if(wantsGemini){const g=(await geminiPaintings(item,text).catch(()=>[]))[0];if(!live())return;if(g&&!S.art[k]?.manual){chosen=S.art[k]=g;save()}}
  if(!chosen){try{chosen=(await paintings(item,text,era))[0]}catch(e){chosen=null}
-  if(!live())return;if(S.art[k])return;if(!chosen)return offer();if(!choiceFor(item)){S.art[k]=chosen;save()}}
+  if(!live())return;if(S.art[k])return;if(!chosen)return offer();if(!choiceFor(item)&&!wantsGemini){S.art[k]=chosen;save()}}
  picture(h,chosen.fixed?chosen.img:sized(chosen.img,960),chosen.title+', '+chosen.painter,offer)}
 function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Tableau'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
  veil.onclick=e=>e.target===veil&&close();document.body.append(veil);
@@ -832,10 +873,14 @@ function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class
    el('p',{class:'mu'},cur.why),
    el('p',{},el('a',{href:cur.url,target:'_blank',rel:'noopener'},'Fiche du tableau'))]:[]),
   el('h2',{},'Changer de tableau'),grid,
-  cur?btn('Retirer le tableau',()=>apply({none:true}),'row'):null,btn('Fermer',close,'row'));
- paintings(item,text,era).then(list=>{if(!list.length){grid.replaceChildren(el('p',{class:'mu'},'Aucun tableau trouvé pour ce poème.'));return}
-  grid.replaceChildren(el('div',{class:'grid'},...list.map(c=>{const b=el('button',{class:c.id===cur?.id?'p':'',title:c.title+' · '+c.painter,'aria-label':c.title+', '+c.painter,onclick:()=>apply(c)},el('img',{loading:'lazy',src:c.fixed?c.img:sized(c.img,330),alt:''}));return b})))})
-  .catch(()=>grid.replaceChildren(el('p',{class:'mu'},'Recherche impossible. Réessayez plus tard.')))}
+  ...(cur?[btn('Retirer le tableau',()=>apply({none:true}),'row')]:[]),btn('Fermer',close,'row'));
+ const trouble=el('p',{class:'mu'});
+ (async()=>{const mine=geminiKey()?await geminiPaintings(item,text).catch(()=>[]):[];
+  if(geminiKey()&&geminiTrouble)trouble.textContent='Gemini : '+geminiTrouble+'.';
+  const others=await paintings(item,text,era).catch(e=>{if(!mine.length)throw e;return[]}),list=[...mine,...others.filter(o=>!mine.some(m=>m.img===o.img))];
+  if(!list.length){grid.replaceChildren(trouble,el('p',{class:'mu'},'Aucun tableau trouvé pour ce poème.'));return}
+  grid.replaceChildren(trouble,el('div',{class:'grid'},...list.map(c=>el('button',{class:c.id===cur?.id?'p':'',title:c.title+' · '+c.painter,'aria-label':c.title+', '+c.painter,onclick:()=>apply(c)},el('img',{loading:'lazy',src:c.fixed?c.img:sized(c.img,330),alt:''})))))
+ })().catch(()=>grid.replaceChildren(trouble,el('p',{class:'mu'},'Recherche impossible. Réessayez plus tard.')))}
 
 /* traduction française d'un poème étranger */
 function translation(box,item,live){const k=key(item),zone=el('div'),found=el('div'),name=item.a,title=short(item.t);
@@ -994,10 +1039,16 @@ async function nearby(box,live){const seeds=S.authors.filter(a=>Number.isFinite(
 const SIZES=[['Petit',15],['Normal',17],['Grand',20],['Très grand',23]];
 const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]===S.size)?S.size:17)+'px';
 applySize();
+function geminiSettings(){const field=el('input',{type:'password',placeholder:'Clé Gemini',autocomplete:'off','aria-label':'Clé Gemini'}),state=el('p',{class:'mu'},geminiKey()?'Clé enregistrée sur cet appareil.':'');field.value=geminiKey();
+ const keep=btn('Enregistrer et tester',async()=>{const v=field.value.trim();try{v?localStorage.setItem('gemini',v):localStorage.removeItem('gemini')}catch(e){state.textContent='Impossible d’enregistrer sur cet appareil.';return}
+  geminiFound.clear();geminiTrouble='';if(!v){state.textContent='Clé effacée.';return}state.textContent='Test en cours…';
+  try{await gemini('Réponds avec ce JSON : {"ok":true}');state.textContent='La clé fonctionne.'}catch(e){state.textContent='Échec : '+e.message+'.'}},'p');
+ return[el('h2',{},'Tableaux avec Gemini'),el('p',{class:'mu'},'Facultatif. Gemini lit le poème et propose un tableau. Le texte est envoyé à Google, qui peut le réutiliser avec l’offre gratuite.'),
+  el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 48'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
- el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 49'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
