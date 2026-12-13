@@ -5,10 +5,14 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone.png">
 <title>Mes poèmes</title>
 <style>
+@font-face{font-family:"Garamond Poemes";src:url(garamond.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap;size-adjust:110%}
+@font-face{font-family:"Garamond Poemes";src:url(garamond-italique.woff2) format("woff2");font-weight:400 800;font-style:italic;font-display:swap;size-adjust:110%}
+:root{--serif:"Garamond Poemes","Iowan Old Style",Palatino,Georgia,serif}
+
 :root{color-scheme:dark;--bg:#11100f;--fg:#ede6da;--card:rgba(255,255,255,.055);--ac:#d9b36c;--mu:#b7b0a6;--ln:rgba(255,255,255,.13)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;--page:color-mix(in srgb,var(--lv,var(--bg)) 50%,var(--bg));background:var(--page);color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
-h1{font:600 1.8824rem/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
+h1{font:600 1.8824rem/1.2 var(--serif);margin:14px 0 4px}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
 details.fold{margin:2px 0}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
 h3{font-size:.95rem;margin:14px 0 4px}
@@ -24,7 +28,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .top{justify-content:space-between;margin-top:0}
 .prow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--ln);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .prow .main{flex:1;min-width:0;text-align:left;border:0;background:none;padding:12px 0;border-radius:0}
-.prow .t{display:block;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}.prow small{display:block;color:var(--mu);font-size:.8235rem;margin-top:3px}
+.prow .t{display:block;font:1.0588rem/1.35 var(--serif)}.prow small{display:block;color:var(--mu);font-size:.8235rem;margin-top:3px}
 .ic{width:44px;height:44px;flex:none;padding:0;display:flex;align-items:center;justify-content:center}
 .ic{position:relative}.ic sup{position:absolute;top:3px;right:6px;font-size:.7rem}
 .ignore{display:flex;align-items:center;gap:6px;font-size:.8824rem;padding:8px 12px}
@@ -60,17 +64,19 @@ body.playing{padding-bottom:calc(env(safe-area-inset-bottom) + 160px)}.row.p sma
 .pick{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 62px);display:flex;gap:8px;align-items:center;justify-content:space-between;background:#1c1a19;border:1px solid var(--ac);border-radius:16px;padding:8px;z-index:8;-webkit-user-select:none;user-select:none}
 .pick[hidden],.tabs[hidden]{display:none}.pick a{padding:10px 12px}
 .findbar{display:flex;gap:8px;align-items:stretch;margin:5px 0}.findbar input{flex:1;min-width:0;margin:0}.findbar button{flex:none;white-space:nowrap}
-.row .t{flex:1;font:1.0588rem/1.35 "Iowan Old Style",Palatino,Georgia,serif}
+.row .t{flex:1;font:1.0588rem/1.35 var(--serif)}
 .row small{display:block;color:var(--mu);font:0.8235rem/1.4 -apple-system,system-ui,sans-serif}
 .row .y{color:var(--ac);font-size:0.7647rem;font-variant-numeric:tabular-nums;border:1px solid var(--ln);border-radius:99px;padding:1px 10px;white-space:nowrap}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .tabs{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:4px}.tabs button{flex:1;border:0;background:none}.tabs button.p{background:var(--ac)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(17,16,15,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
 nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
-.poem{font:1.1765rem/1.75 "Iowan Old Style",Palatino,Georgia,serif;overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
+.poem{font:1.1765rem/1.75 var(--serif);overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
 .v{display:block}.v.long{text-align-last:right}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
+/* après les raccourcis « font », qui remettraient les ligatures à zéro */
+h1,.poem,.row .t,.prow .t{font-variant-ligatures:common-ligatures discretionary-ligatures;font-kerning:normal}
 </style></head><body>
 <main id="v"></main>
 <nav><button data-t="explore">Explorer</button><button data-t="home">Auteurs</button><button data-t="lists">Listes</button><button data-t="listen">Écouter</button><button data-t="settings">Réglages</button></nav>
@@ -661,7 +667,7 @@ function layLines(root){const kids=[...root.childNodes],isBlock=c=>c.nodeType===
 function hang(){document.querySelectorAll('.poem .v').forEach(v=>{v.classList.remove('long');
  const rows=Math.round(v.offsetHeight/parseFloat(getComputedStyle(v).lineHeight));
  if(rows>1&&v.textContent.trim().length<=160)v.classList.add('long')})}
-addEventListener('resize',hang);
+addEventListener('resize',hang);document.fonts?.addEventListener('loadingdone',hang);
 async function poemHtml(item){
  let html=await db('txt','readonly',s=>s.get(key(item))).catch(()=>null);
  if(!html&&isPart(item.t)){const part=findPart(sections(await textOf(item.l,baseOf(item.t))),item.t.slice((baseOf(item.t)+CUT).length));if(!part)throw Error('passage introuvable');html=part.html}
@@ -1178,7 +1184,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 59'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 60'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
