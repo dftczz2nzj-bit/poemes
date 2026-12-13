@@ -42,6 +42,9 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.25),transparent 30%,transparent 45%,var(--page) 100%)}
 .hero .back{position:absolute;z-index:2;left:18px;top:calc(env(safe-area-inset-top) + 10px);margin:0;background:rgba(0,0,0,.5);color:#fff;border-color:transparent}
+.hero.art{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}.hero.art img{pointer-events:none}
+.hero.open{height:auto;margin-bottom:0;background:none;padding-top:env(safe-area-inset-top);min-height:64px}.hero.open img{height:auto;max-height:75vh;object-fit:contain}.hero.open::after{display:none}
+.cap{margin:8px 0 16px}
 .hero~.titlebar{position:relative}.hero~.titlebar h1{margin-top:0}
 .by{margin-top:-6px}.lnk{display:inline;border:0;background:none;padding:6px 0;border-radius:0;color:var(--ac);font:inherit;text-align:left}
 .full{display:block;width:100%;max-height:55vh;object-fit:contain;border-radius:12px;margin:14px 0 8px}
@@ -708,12 +711,7 @@ async function onWikisource(c){const l=WS_LANGS.includes(c.language)?c.language:
  return null}
 const similarTried=new Set();
 async function similar(item,text){const k=key(item);if(S.next?.[k])return S.next[k];if(similarTried.has(k))return null;similarTried.add(k);
- const list=await askList(`Un lecteur vient de finir ce poème. Propose 5 autres poèmes qui lui répondent par le thème, le ton ou les images, la meilleure proposition d'abord, plutôt d'autres poètes. Uniquement des poèmes réels, dans le domaine public et très probablement présents sur Wikisource, en français ou dans leur langue d'origine.
-Réponds par un tableau JSON d'objets : author (nom complet), title (titre exact tel qu'il figure sur Wikisource, dans la langue du poème), language (fr, en, de, it, es, pt ou la), reason (une phrase courte en français qui dit le lien).
-Poète : ${item.a||'inconnu'}
-Titre : ${short(item.t)}
-Poème :
-${text.slice(0,2500)}`);
+ const list=S.cands?.[k]||(await readPoem(item,text)).poems;
  for(const c of list.slice(0,5)){const hit=await onWikisource(c).catch(()=>null);
   if(hit&&norm(short(hit.t))!==norm(short(item.t))&&!hidden(hit.l,hit.t)){(S.next??={})[k]={...hit,why:c.reason||''};save();return S.next[k]}}
  return null}
@@ -926,18 +924,32 @@ async function onCommons(w){const last=norm(w.painter).split(' ').pop();if(!last
    return p.imageinfo&&!/detail|détail/i.test(p.title)&&all.includes(' '+last+' ')&&(!words.length||words.some(l=>l.filter(x=>all.includes(x)).length>=Math.ceil(l.length/2)))});
   if(hit){const v=hit.imageinfo[0];return{id:'g'+hit.pageid,img:v.thumburl||v.url,url:v.descriptionurl,fixed:true,gemini:true,v:2,title:w.title_fr||w.title_original,painter:w.painter,year:+w.year||0,why:w.reason||'Choisi par Gemini'}}}
  return null}
-const geminiFound=new Map();
-function geminiPaintings(item,text){const k=key(item);if(!geminiFound.has(k))geminiFound.set(k,(async()=>{
-  const out=await gemini(`Tu choisis un tableau pour illustrer un poème. Lis-le vraiment : son sens, ses images, ses métaphores et son atmosphère comptent plus que les mots isolés. Privilégie, quand c'est pertinent, l'époque et l'entourage du poète.
-Propose 6 œuvres, la meilleure d'abord. Uniquement des œuvres qui existent avec certitude, dans le domaine public et présentes sur Wikimedia Commons. N'invente rien.
-Réponds par un tableau JSON d'objets : painter (nom complet), title_fr, title_en, title_original, year (nombre), reason (une phrase courte en français qui relie l'œuvre au poème), search (quelques mots pour la retrouver sur Wikimedia Commons : peintre et titre anglais ou original).
+/* une seule demande par poème : les tableaux et les poèmes voisins reviennent ensemble */
+const readMemo=new Map();
+function readPoem(item,text){const k=key(item);if(!readMemo.has(k))readMemo.set(k,(async()=>{
+  const out=await gemini(`Lis ce poème vraiment : son sens, ses images, ses métaphores et son atmosphère comptent plus que les mots isolés. Puis fais deux choses.
+
+1. paintings : 6 tableaux pour l'illustrer, le meilleur d'abord. Privilégie, quand c'est pertinent, l'époque et l'entourage du poète. Uniquement des œuvres qui existent avec certitude, dans le domaine public et présentes sur Wikimedia Commons.
+Chaque objet : painter (nom complet), title_fr, title_en, title_original, year (nombre), reason (une phrase courte en français qui relie l'œuvre au poème), search (quelques mots pour la retrouver sur Wikimedia Commons : peintre et titre anglais ou original).
+
+2. poems : 5 autres poèmes qui lui répondent par le thème, le ton ou les images, le meilleur d'abord, plutôt d'autres poètes. Uniquement des poèmes réels, dans le domaine public et très probablement présents sur Wikisource, en français ou dans leur langue d'origine.
+Chaque objet : author (nom complet), title (titre exact tel qu'il figure sur Wikisource, dans la langue du poème), language (fr, en, de, it, es, pt ou la), reason (une phrase courte en français qui dit le lien).
+
+N'invente rien. Réponds par un seul objet JSON : {"paintings":[...],"poems":[...]}.
 Poète : ${item.a||'inconnu'}
 Titre : ${short(item.t)}
 Poème :
 ${text.slice(0,5000)}`);
-  let list=JSON.parse(out.replace(/^```(json)?|```$/g,'').trim());list=Array.isArray(list)?list:list.works||[];
-  const r=await Promise.allSettled(list.slice(0,6).map(onCommons)),seen=new Set();geminiTrouble='';
-  return r.map(x=>x.value).filter(x=>x&&!seen.has(x.id)&&seen.add(x.id))})().catch(e=>{geminiTrouble=e.message;geminiFound.delete(k);throw e}));
+  const j=JSON.parse(out.replace(/^```(json)?|```$/g,'').trim()),poems=(j.poems||[]).slice(0,5);
+  if(poems.length){(S.cands??={})[k]=poems;save()}geminiTrouble='';
+  return{works:(j.paintings||j.works||[]).slice(0,6),poems}})().catch(e=>{geminiTrouble=e.message;readMemo.delete(k);throw e}));
+ return readMemo.get(k)}
+const geminiFound=new Map();
+function geminiPaintings(item,text){const k=key(item);if(S.alts?.[k])return Promise.resolve(S.alts[k]);
+ if(!geminiFound.has(k))geminiFound.set(k,(async()=>{const{works}=await readPoem(item,text);
+  const r=await Promise.allSettled(works.map(onCommons)),seen=new Set(),list=r.map(x=>x.value).filter(x=>x&&!seen.has(x.id)&&seen.add(x.id));
+  /* les autres choix sont gardés : les revoir ne coûte aucune demande */
+  if(list.length){(S.alts??={})[k]=list;save()}return list})().catch(e=>{geminiFound.delete(k);throw e}));
  return geminiFound.get(k)}
 const found_=new Map();
 async function paintings(item,text,era){const k=key(item);if(found_.has(k))return found_.get(k);
@@ -951,20 +963,30 @@ const sized=(u,w)=>u+(u.includes('?')?'&':'?')+'width='+w;
 /* dans l'ordre : votre choix, le mien, celui de Gemini, puis le tirage automatique */
 async function choose(item,text,era){const k=key(item);S.art??={};if(S.art[k]&&!S.art[k].none&&S.art[k].v!==2)delete S.art[k];const had=S.art[k];
  if(had?.none||had?.manual)return had;
- const keep=c=>{if(S.art[k]?.manual||S.art[k]?.none)return S.art[k];S.art[k]=c;save();return c};
+ const keep=c=>{if(S.art[k]?.manual||S.art[k]?.none)return S.art[k];S.art[k]=c;save();repaint(k,c);return c};
+ let answered=false;
  if(choiceFor(item)){if(had?.curated)return had;const mine=await handPicked(item).catch(()=>null);if(mine)return keep(mine)}
- else if(geminiKey()&&!had?.gemini){const g=(await geminiPaintings(item,text).catch(()=>[]))[0];if(g)return keep(g)}
- if(S.art[k])return S.art[k];
+ else if(geminiKey()&&!had?.gemini){const g=await geminiPaintings(item,text).catch(()=>null);if(g?.[0])return keep(g[0]);answered=!!g}
+ if(S.art[k]){if(answered){S.art[k].gemini=true;save()}return S.art[k]}
  const first=(await paintings(item,text,era))[0];if(S.art[k])return S.art[k];
- /* provisoire tant que mon choix ou Gemini n'a pas répondu : on réessaiera */
- return first&&!choiceFor(item)&&!geminiKey()?keep(first):first}
+ /* gardé même provisoire, pour que l'image ne change pas entre deux regards ; mon choix ou Gemini le remplaceront */
+ return first&&keep(answered?{...first,gemini:true}:first)}
 async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};if(S.art[k]&&!S.art[k].none&&S.art[k].v!==2)delete S.art[k];let chosen=S.art[k];
  const offer=()=>{unhero(box);if(!box.querySelector(':scope>.pickart'))box.append(el('div',{class:'bar pickart'},btn('Choisir un tableau',()=>gallery(box,item,text,era,live))))};
  if(chosen?.none)return queueMicrotask(()=>live()&&offer());
- if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : détails et changement');h.onclick=e=>{if(!e.target.closest('.back'))gallery(box,item,text,era,live)};
+ if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : toucher pour le voir en entier, appui long pour en changer');
+ h.dataset.k=k;h.classList.add('art');h.fail=offer;
+ /* un toucher : le tableau entier ; un appui long : les autres choix */
+ h.onclick=e=>{if(e.target.closest('.back')||!h.painting)return;h.classList.toggle('open');caption(h)};
+ longPress(h,()=>gallery(box,item,text,era,live));
  try{chosen=await choose(item,text,era)}catch(e){chosen=null}
  if(!live())return;if(!chosen||chosen.none)return offer();
- picture(h,chosen.fixed?chosen.img:sized(chosen.img,960),chosen.title+', '+chosen.painter,offer)}
+ if(h.painting!==chosen)showPainting(h,chosen)}
+function showPainting(h,c){h.painting=c;picture(h,c.fixed?c.img:sized(c.img,960),c.title+', '+c.painter,h.fail);caption(h)}
+function repaint(k,c){const h=document.querySelector('.hero.art');if(h&&h.dataset.k===k)showPainting(h,c)}
+function caption(h){if(h.nextElementSibling?.classList.contains('cap'))h.nextElementSibling.remove();const c=h.painting;
+ if(!c||!h.classList.contains('open'))return;
+ h.after(el('p',{class:'mu cap'},el('b',{},c.title),' · '+c.painter+(c.year?', '+c.year:''),el('br'),c.why||'',el('br'),el('small',{},'Appui long sur le tableau pour en changer.')))}
 function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Tableau'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
  veil.onclick=e=>e.target===veil&&close();document.body.append(veil);
  const apply=c=>{S.art[k]={...c,manual:true};save();close();if(live())draw()};
@@ -1145,13 +1167,13 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 function geminiSettings(){const field=el('input',{type:'password',placeholder:'Clé Gemini',autocomplete:'off','aria-label':'Clé Gemini'}),state=el('p',{class:'mu'},geminiKey()?'Clé enregistrée sur cet appareil.':'');field.value=geminiKey();
  const keep=btn('Enregistrer et tester',async()=>{const v=field.value.trim();try{v?localStorage.setItem('gemini',v):localStorage.removeItem('gemini')}catch(e){state.textContent='Impossible d’enregistrer sur cet appareil.';return}
-  geminiFound.clear();geminiTrouble='';if(!v){state.textContent='Clé effacée.';return}state.textContent='Test en cours…';
+  geminiFound.clear();readMemo.clear();geminiTrouble='';if(!v){state.textContent='Clé effacée.';return}state.textContent='Test en cours…';
   try{await gemini('Réponds avec ce JSON : {"ok":true}');state.textContent='La clé fonctionne.';prepare_()}catch(e){state.textContent='Échec : '+e.message+'.'}},'p');
  return[el('h2',{},'Tableaux avec Gemini'),el('p',{class:'mu'},'Facultatif. Gemini propose des tableaux, des poèmes voisins et un auteur à découvrir. Le texte du poème, les noms de vos auteurs et des titres de vos listes sont envoyés à Google, qui peut les réutiliser avec l’offre gratuite.'),
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 57'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 58'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
