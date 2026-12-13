@@ -73,7 +73,7 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(17,16,15
 nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
 .poem{font:1.1765rem/1.75 var(--serif);overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
 .v{display:block}.gap{display:block;height:.875em}.epigraphe{font-style:italic;font-size:.88em}.prose{text-align:justify;-webkit-hyphens:auto;hyphens:auto}
-.poem .titre{display:block;text-align:center;font-weight:400;font-variant-caps:small-caps;text-transform:lowercase;letter-spacing:0}.poem .titre *{font-weight:inherit}.poem .titre::first-letter{text-transform:uppercase}.poem .titre.num{text-transform:none;font-variant-caps:normal}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}
+.poem .titre{display:block;text-align:center;font-weight:400;font-variant-caps:small-caps;text-transform:lowercase;letter-spacing:0}.poem .titre *{font-weight:inherit}.poem .titre::first-letter{text-transform:uppercase}.poem .titre.num{text-transform:none;font-variant-caps:normal}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}[dir=rtl] .v.long{text-align-last:left}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
 /* après les raccourcis « font », qui remettraient les ligatures à zéro */
@@ -135,7 +135,7 @@ async function page(l,title){const j=await api(ws(l),{action:'parse',page:title,
  if(j.error)return null;return{title:j.parse.title,doc:unbox(new DOMParser().parseFromString(j.parse.text['*'],'text/html'))}}
 function links(p){const seen=new Set(),sub=[],other=[];
  p.doc.querySelectorAll('a[href^="/wiki/"]:not(.new)').forEach(a=>{let t;try{t=decodeURIComponent(a.getAttribute('href').slice(6).split('#')[0]).replace(/_/g,' ')}catch(e){return}
-  if(/^(Auteur|Author|Fichier|File|Page|Livre|Index|Catégorie|Category|Portail|Portal|Wikisource|Aide|Help|Modèle|Template|Spécial|Special|Discussion|Talk|Autor|Autore|Seite|Datei|Kategorie|Hilfe|Pagina|Página|Scriptor|Liber|Vicifons|Categoria|Categoría|Archivo|Aiuto|Ayuda|Indice|Автор|Файл|Категория|Портал|Участник|Шаблон|Справка|Служебная|Индекс|Страница|Викитека|Обсуждение|s):/i.test(t)||seen.has(t)||t===p.title)return;
+  if(/^(Auteur|Author|Fichier|File|Page|Livre|Index|Catégorie|Category|Portail|Portal|Wikisource|Aide|Help|Modèle|Template|Spécial|Special|Discussion|Talk|Autor|Autore|Seite|Datei|Kategorie|Hilfe|Pagina|Página|Scriptor|Liber|Vicifons|Categoria|Categoría|Archivo|Aiuto|Ayuda|Indice|Автор|Файл|Категория|Портал|Участник|Шаблон|Справка|Служебная|Индекс|Страница|Викитека|Обсуждение|Συγγραφέας|Αρχείο|Κατηγορία|Πύλη|Πρότυπο|Βοήθεια|Βικιθήκη|Σελίδα|Βιβλίο|Plik|Kategoria|Strona|Indeks|Szablon|Pomoc|Wikiźródła|Specjalna|Dyskusja|مؤلف|ملف|تصنيف|بوابة|قالب|مساعدة|خاص|صفحة|فهرس|ويكي مصدر|نقاش|پدیدآورنده|پرونده|رده|درگاه|الگو|راهنما|ویژه|برگه|作者|分類|分类|ファイル|カテゴリ|s):/i.test(t)||seen.has(t)||t===p.title)return;
   seen.add(t);(t.startsWith(p.title+'/')?sub:other).push(t)});
  return{sub,other}}
 const short=t=>{const x=t.split('/').pop();return x[0]==='¶'?x.slice(1).split(' · ')[0]:x};
@@ -216,12 +216,12 @@ async function detect(word,l){for(const form of new Set([word,word.toLowerCase()
   const j=await api('https://fr.wiktionary.org/w/api.php',{action:'parse',page:form,prop:'text',redirects:1});if(j.error)continue;
   const found=[...new DOMParser().parseFromString(j.parse.text['*'],'text/html').querySelectorAll('h2')].map(h=>h.textContent.replace(/\[.*$/,'').trim());
   const known=Object.keys(LANGS).filter(k=>found.includes(LANGS[k]));
-  if(known.length)return known.includes(l)?l:['la','it','de','en','fr','es','pt','ru'].find(k=>known.includes(k))}
+  if(known.length)return known.includes(l)?l:['la','it','de','en','fr','es','pt','ru','el','pl','ar','zh','fa','ja'].find(k=>known.includes(k))}
  return l}
 /* chaque Wiktionnaire range ses définitions à sa façon : titre de la langue, puis listes */
 const OWN={en:'English',de:'Deutsch',it:'Italiano',es:'Español',pt:'Português',la:'Latin[ae]',ru:'Русский'};
 async function lookup(word,w,l){/* w : Wiktionnaire consulté ; l : langue du mot */
- const title=w==='fr'?new RegExp('^'+LANGS[l]+'$'):w==='de'?/\(Deutsch\)$/:new RegExp('^'+OWN[l]+'$');
+ const title=w==='fr'?new RegExp('^'+LANGS[l]+(l==='el'?'( ancien)?':'')+'$'):w==='de'?/\(Deutsch\)$/:new RegExp('^'+OWN[l]+'$');
  const items=w==='de'?'dl':w==='es'?'dl':'ol';
  for(const form of new Set([word,word.toLowerCase()])){
   const j=await api(`https://${w}.wiktionary.org/w/api.php`,{action:'parse',page:form,prop:'text',redirects:1});if(j.error)continue;
@@ -243,11 +243,11 @@ function meanings(word,page_){const sheet=el('div',{class:'sheet',role:'dialog',
   catch(e){if(asked===w)list.replaceChildren(el('p',{class:'mu'},'La recherche a échoué. Vérifiez la connexion.'))}};
  sheet.append(el('h2',{},word),note,tabs,list,btn('Fermer',()=>veil.remove(),'row'));document.body.append(veil);
  list.append(el('p',{class:'mu'},'Recherche…'));
- (async()=>{l=await detect(word,page_).catch(()=>page_);sources=l==='fr'?['fr']:['fr',l];
+ (async()=>{l=await detect(word,page_).catch(()=>page_);sources=l==='fr'||!OWN[l]?['fr']:['fr',l];
   note.textContent=l===page_?'':'Langue détectée : '+LANGS[l].toLowerCase();
   if(sources.length>1)sources.forEach(w=>tabs.append(btn(w==='fr'?'En français':'En '+LANGS[w].toLowerCase(),()=>{S.dico=w==='fr'?'fr':'own';save();read(w)})));
   else tabs.hidden=true;
-  read(S.dico==='own'?l:'fr')})()}
+  read(S.dico==='own'&&sources.includes(l)?l:'fr')})()}
 function showPick({text,l}){const word=/^[\p{L}’'-]+$/u.test(text)?text.replace(/^\p{L}[’']/u,''):null,q=encodeURIComponent(text);
  const out=(label,href)=>el('a',{href,target:'_blank',rel:'noopener'},label);
  const links=[l==='la'||l==='fr'?null:out('DeepL',`https://www.deepl.com/translator#${l}/fr/${encodeURIComponent(text.replace(/\//g,'\\/'))}`),
@@ -282,7 +282,7 @@ let pickTimer;document.addEventListener('selectionchange',()=>{clearTimeout(pick
 function stripTitle(root,names){const bare=t=>norm(t.replace(/\([^)]*\)/g,'')).replace(/ /g,''),want=names.filter(Boolean).map(t=>bare(short(t))).filter(x=>x.length>1);
  const blocks=[],walk=e=>[...e.childNodes].forEach(c=>{if(c.nodeType===3){if(c.textContent.trim())blocks.push(c)}
   else if(c.nodeType===1){if(!/^H[2-4]$/.test(c.tagName)&&c.querySelector('p,div,h2,h3,h4,table,hr,center,ul,ol,dl,blockquote,poem'))walk(c);else blocks.push(c)}});walk(root);
- const heading=(n,t)=>{if(t===t.toUpperCase())return true;if(n.nodeType!==1)return false;if(n.matches('h2,h3,h4,center')||n.querySelector('big,[style*="small-caps"]'))return true;
+ const heading=(n,t)=>{if(t===t.toUpperCase()&&t!==t.toLowerCase())return true;if(n.nodeType!==1)return false;if(n.matches('h2,h3,h4,center')||n.querySelector('big,[style*="small-caps"]'))return true;
   for(let e=n;e&&e!==root;e=e.parentElement)if(/^(H[2-4]|CENTER|BIG)$/.test(e.tagName)||e.style.textAlign==='center'||/small-caps/.test(e.style.fontVariant))return true;return false};
  const isName=t=>{let x=bare(t);for(let again=true;again&&x;){again=false;for(const w of want)if(x.includes(w)&&/^[ivxlc\d]*$/.test(x.slice(0,x.indexOf(w)))){x=x.slice(x.indexOf(w)+w.length);again=true;break}}
   return x!==bare(t)&&/^[ivxlc\d]*$/.test(x)};
@@ -299,7 +299,7 @@ const partsOf=(l,t)=>S.split?.[l+':'+t];
 function blocksOf(root){const out=[],walk=e=>[...e.childNodes].forEach(c=>{if(c.nodeType===3){if(c.textContent.trim())out.push(c)}
   else if(c.nodeType===1){if(!/^H[2-4]$/.test(c.tagName)&&c.querySelector('p,div,h2,h3,h4,table,hr,center,ul,ol,dl,blockquote,poem'))walk(c);else out.push(c)}});walk(root);return out}
 function isHeading(n){const t=n.textContent.trim();if(!t||t.length>90)return false;if(/^([IVXLC]+|\d+)\.?$/.test(t))return true;
- if((t.match(/\p{L}/gu)||[]).length>2&&t===t.toUpperCase())return true;
+ if((t.match(/\p{L}/gu)||[]).length>2&&t===t.toUpperCase()&&t!==t.toLowerCase())return true;
  return n.nodeType===1&&(/^H[2-4]$/.test(n.tagName)||((n.tagName==='CENTER'||n.style.textAlign==='center')&&!n.querySelector('br')&&!/[,;]$/.test(t)))}
 /* un intertitre de forme fixe : « SONNET VII. », « Ballade i. », parfois suivi de son argument */
 const FORM=/^(sonnet|ballade|canzone|sextine|madrigal|chanson|ode|élégie|stances|chant|fable|épigramme|rondeau|hymne|psaume|song|canto|elegy)\s+([ivxlc]+|\d+)(?![\p{L}\d])\s*\.?\s*/iu;
@@ -378,10 +378,16 @@ function randomPoem(a){const b=btn('Un poème au hasard',async()=>{b.disabled=tr
   b.disabled=false;b.textContent='Un poème au hasard';
   if(!all.length){alert('Aucun poème trouvé pour cet auteur.');return}
   const x=any(all);lucky(()=>{const y=fresh(all,v=>v.t);return poem({l:a.l,t:y.t,a:a.n,c:isPdb(y.t)?'PoetryDB':y.from})})},'p');return b}
-const LANGS={fr:'Français',en:'Anglais',de:'Allemand',it:'Italien',es:'Espagnol',pt:'Portugais',la:'Latin',ru:'Russe'};
+const LANGS={fr:'Français',en:'Anglais',de:'Allemand',it:'Italien',es:'Espagnol',pt:'Portugais',la:'Latin',ru:'Russe',el:'Grec',pl:'Polonais',ar:'Arabe',zh:'Chinois',fa:'Persan',ja:'Japonais'};
 const band=(c,h)=>c.map((x,i)=>h?`<path fill="${x[0]}" d="M0 ${x[1]}h24v${x[2]}H0z"/>`:`<path fill="${x}" d="M${i*8} 0h8v16H${i*8}z"/>`).join('');
 const COUNTRY={Q142:'fr',Q145:'en',Q21:'en',Q29:'es',Q183:'de'};
-const FLAGS={ru:'<path fill="#f4f4f4" d="M0 0h24v16H0z"/><path fill="#1f3f94" d="M0 5.33h24v10.67H0z"/><path fill="#c8202f" d="M0 10.66h24V16H0z"/>',
+const FLAGS={pl:'<path fill="#f4f4f4" d="M0 0h24v16H0z"/><path fill="#c8202f" d="M0 8h24v8H0z"/>',
+el:'<path fill="#1d5aa6" d="M0 0h24v16H0z"/><path stroke="#f4f4f4" stroke-width="1.78" d="M0 2.67h24M0 6.22h24M0 9.78h24M0 13.33h24"/><path fill="#1d5aa6" d="M0 0h8.9v8.9H0z"/><path stroke="#f4f4f4" stroke-width="1.78" d="M4.45 0v8.9M0 4.45h8.9"/>',
+ar:'<path fill="#1c6b45" d="M0 0h24v16H0z"/><text x="12" y="11.5" font-size="11" text-anchor="middle" fill="#f4f4f4">ع</text>',
+zh:'<path fill="#c8202f" d="M0 0h24v16H0z"/><path fill="#f2c230" d="M5 2l.9 2.700h2.800L6.400 6.400l.9 2.700L5 7.400 2.700 9.100l.9-2.700L1.300 4.700h2.800z"/>',
+fa:'<path fill="#f4f4f4" d="M0 0h24v16H0z"/><path fill="#1c7a43" d="M0 0h24v5.33H0z"/><path fill="#c8202f" d="M0 10.66h24V16H0z"/>',
+ja:'<path fill="#f4f4f4" d="M0 0h24v16H0z"/><circle cx="12" cy="8" r="4.800" fill="#bc002d"/>',
+ru:'<path fill="#f4f4f4" d="M0 0h24v16H0z"/><path fill="#1f3f94" d="M0 5.33h24v10.67H0z"/><path fill="#c8202f" d="M0 10.66h24V16H0z"/>',
 pt:'<path fill="#c8202f" d="M0 0h24v16H0z"/><path fill="#1c7a43" d="M0 0h9.6v16H0z"/><circle cx="9.6" cy="8" r="3" fill="#f2c230"/>',
 la:'<path fill="#8e1f1f" d="M0 0h24v16H0z"/><text x="12" y="10.3" font-size="6.4" font-family="Georgia,serif" text-anchor="middle" fill="#f2c94c">SPQR</text>',fr:band(['#1f3f94','#f4f4f4','#d8343f']),it:band(['#168a4a','#f4f4f4','#d0333d']),
 de:band([['#111',0,5.34],['#c8202f',5.33,5.34],['#f2c230',10.66,5.34]],true),es:band([['#b91f2e',0,4],['#f4c22b',4,8],['#b91f2e',12,4]],true),
@@ -390,7 +396,8 @@ en:'<path fill="#1f2f6e" d="M0 0h24v16H0z"/><path stroke="#f4f4f4" stroke-width=
 const lis=(x,y)=>`<path fill="#f2c94c" transform="translate(${x} ${y})" d="M0-3.6C1.3-2.4 1.3-.8 0 .7C-1.3-.8-1.3-2.4 0-3.6ZM.4.8C.6-1.400 3-1.9 2.8.4C2.3-.5 1.2-.1 1 1ZM-.4.8C-.6-1.400-3-1.9-2.8.4C-2.3-.5-1.2-.1-1 1ZM-1.7.8h3.4v.8h-3.4ZM-.4 1.6h.8L1.2 3L0 2.5L-1.2 3Z"/>`;
 const base=c=>`<path fill="${c}" d="M0 0h24v16H0z"/>`;
 function oldFlag(l,b){if(!Number.isFinite(b))return;
- if(b<500)return['Antiquité romaine',base('#8e1f1f')+'<text x="12" y="10.3" font-size="6.4" font-family="Georgia,serif" text-anchor="middle" fill="#f2c94c">SPQR</text>'];
+ if(l==='el'&&b<500)return['Grèce antique',base('#1d5aa6')+'<text x="12" y="11.3" font-size="9" font-family="Georgia,serif" text-anchor="middle" fill="#f4f4f4">ΑΩ</text>'];
+ if(b<500&&!['zh','ar','fa','ja'].includes(l))return['Antiquité romaine',base('#8e1f1f')+'<text x="12" y="10.3" font-size="6.4" font-family="Georgia,serif" text-anchor="middle" fill="#f2c94c">SPQR</text>'];
  if(l==='fr'&&b<1790)return['Royaume de France',base('#1d3a8a')+lis(7,5)+lis(17,5)+lis(12,11.5)];
  if(l==='en'&&b<1606)return['Royaume d’Angleterre',base('#f4f4f4')+'<path stroke="#c8202f" stroke-width="3.2" d="M12 0v16M0 8h24"/>'];
  if(l==='en'&&b<1801)return['Grande-Bretagne',base('#1f2f6e')+'<path stroke="#f4f4f4" stroke-width="2.6" d="M0 0l24 16M24 0L0 16"/><path stroke="#f4f4f4" stroke-width="5.4" d="M12 0v16M0 8h24"/><path stroke="#c8202f" stroke-width="3.2" d="M12 0v16M0 8h24"/>'];
@@ -409,7 +416,7 @@ function authorFlag(a){const b=birth(a),c=a.info?.country,old=c?.place==='Q2044'
 /* complète en arrière-plan le pays des auteurs pas encore renseignés */
 const tried=new Set();let enriching=false;
 async function enrich(){if(enriching)return;enriching=true;let changed=false;
- for(const a of[...S.authors]){if((a.info?.v===7&&a.info.country)||tried.has(a))continue;tried.add(a);
+ for(const a of[...S.authors]){if((a.info?.v===8&&a.info.country)||tried.has(a))continue;tried.add(a);
   try{if(!a.w){const t=await findAuthors(a.l,a.n),exact=t.find(x=>norm(x.replace(/^[^:]+:/,''))===norm(a.n))||SEEDPAGE[a.n];if(!exact)continue;await link(a,exact)}
    const i=await wikipedia(a);if(i){a.info=i;adopt(a);changed=true}}catch(e){}}
  enriching=false;const q=$.querySelector('input[type=search]');if(changed&&stack.length===1&&stack[0]===home&&!q?.value&&document.activeElement!==q)draw()}
@@ -446,7 +453,7 @@ const home=box=>{box.append(el('h1',{},'Mes auteurs'));
 /* page d'auteur Wikisource et fiche Wikipédia */
 /* numéro de l'espace « Auteur » propre à chaque Wikisource (l'allemand n'en a pas) */
 async function authorSpace(l){const j=await api(ws(l),{action:'query',meta:'siteinfo',siprop:'namespaces'});
- return Object.values(j.query?.namespaces||{}).find(n=>/^(Auteur|Author|Autor|Autore|Scriptor)$/.test(n['*']))?.id??0}
+ return Object.values(j.query?.namespaces||{}).find(n=>/^(Auteur|Author|Autor|Autore|Scriptor|Συγγραφέας|مؤلف|پدیدآورنده|作者)$/.test(n['*']))?.id??0}
 async function findAuthors(l,name){const j=await api(ws(l),{action:'query',list:'search',srsearch:name,srnamespace:await authorSpace(l),srlimit:8});return j.query.search.map(x=>x.title).filter(t=>!t.includes('/'))}
 async function authorWorks(a){const p=await page(a.l,a.w);if(!p)throw Error('page d’auteur introuvable');
  p.doc.querySelectorAll('#headertemplate,.headertemplate,.ws-header,.navbox,#toc').forEach(e=>e.remove());
@@ -456,7 +463,7 @@ async function authorWorks(a){const p=await page(a.l,a.w);if(!p)throw Error('pag
   if(/^[^ /]+:(?! )/.test(t)||seen.has(t))return;seen.add(t);
   out.push({t,section,y:e.closest('li,dd,p,tr')?.textContent.match(/\((1[5-9]\d\d|20\d\d)\)/)?.[1]})});
  return out}
-const QLANG={Q35222:'fr',Q1473289:'fr',Q36395:'en',Q1472196:'en',Q150:'fr',Q1860:'en',Q188:'de',Q652:'it',Q1321:'es',Q5146:'pt',Q397:'la',Q7737:'ru'};
+const QLANG={Q35222:'fr',Q1473289:'fr',Q36395:'en',Q1472196:'en',Q150:'fr',Q1860:'en',Q188:'de',Q652:'it',Q1321:'es',Q5146:'pt',Q397:'la',Q7737:'ru',Q9129:'el',Q36510:'el',Q35497:'el',Q809:'pl',Q13955:'ar',Q7850:'zh',Q37041:'zh',Q9192:'zh',Q9168:'fa',Q5287:'ja'};
 /* valeur actuelle d'une propriété Wikidata : préférée, sinon sans date de fin */
 const best=c=>{const l=(c||[]).filter(x=>x.rank!=='deprecated'&&x.mainsnak?.datavalue);return(l.find(x=>x.rank==='preferred')||l.filter(x=>!x.qualifiers?.P582).pop()||l.pop())?.mainsnak.datavalue.value};
 const entity=async id=>(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|labels',languages:'fr'})).entities[id];
@@ -464,7 +471,7 @@ const entity=async id=>(await api('https://www.wikidata.org/w/api.php',{action:'
 async function birthCountry(e){const place=best(e.claims?.P19)?.id,id=(place&&best((await entity(place)).claims?.P17)?.id)||best(e.claims?.P27)?.id;if(!id)return null;
  const c=await entity(id);return{id,place,name:c.labels?.fr?.value||'',flag:best(c.claims?.P41)||''}}
 /* langue principale d'écriture : choix manuel, sinon Wikidata (celle du pays de naissance en priorité) */
-const CLANG={Q142:'fr',Q145:'en',Q21:'en',Q30:'en',Q27:'en',Q183:'de',Q38:'it',Q29:'es',Q241:'es',Q45:'pt',Q159:'ru',Q34266:'ru',Q15180:'ru'};
+const CLANG={Q142:'fr',Q145:'en',Q21:'en',Q30:'en',Q27:'en',Q183:'de',Q38:'it',Q29:'es',Q241:'es',Q45:'pt',Q159:'ru',Q34266:'ru',Q15180:'ru',Q41:'el',Q36:'pl',Q148:'zh',Q794:'fa',Q17:'ja',Q79:'ar',Q796:'ar',Q858:'ar',Q822:'ar',Q851:'ar',Q262:'ar',Q1028:'ar',Q948:'ar'};
 function mainLang(a){const list=a.info?.native||[],c=CLANG[a.info?.country?.id];
  return a.main||(birth(a)<500&&list.includes('la')?'la':list.includes(c)?c:list[0])||a.l}
 /* la langue d'origine suit Wikidata ; l'affichage reste en français quand la page existe */
@@ -482,7 +489,7 @@ async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'page
   if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page;info.img=w.thumbnail?.source}}
  info.img=big||info.img;
  const langsOf=k=>(e.claims?.[k]||[]).map(c=>QLANG[c.mainsnak?.datavalue?.value?.id]).filter(Boolean);
- info.v=7;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
+ info.v=8;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
  info.country=await birthCountry(e).catch(()=>null);
  info.sites={};Object.entries(e.sitelinks||{}).forEach(([k,v])=>{const l=k.match(/^(\w+)wikisource$/)?.[1];if(LANGS[l])info.sites[l]=v.title});
  return info}
@@ -499,7 +506,7 @@ async function profile(a,box,live){
   if(exact)await link(a,exact);
   else{if(t.length)box.append(el('h2',{},'Quel auteur est-ce ?'),...pick(a,t,async w=>{await link(a,w);draw()}));
    else box.append(el('p',{class:'mu'},'Aucune page d’auteur trouvée sur ce Wikisource. Essayez le nom complet.'));return}}
- if(a.info?.v!==7||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
+ if(a.info?.v!==8||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
  if(!live())return;
  if(a.info?.life)box.append(el('p',{class:'mu'},a.info.life));
  if(a.info?.text||a.info?.url)box.append(el('details',{},el('summary',{},'Biographie'),a.info.text?el('p',{},a.info.text):null,
@@ -507,13 +514,13 @@ async function profile(a,box,live){
 /* « Poésies (Mallarmé)/Édition 1887 » se lit « Poésies, édition 1887 » et non « Édition 1887 » */
 const label=t=>{const p=t.split('/');return p.length>1&&/^[ÉE]dition/.test(p.at(-1))?p.at(-2).replace(/ \([^)]*\)$/,'')+', '+p.at(-1).toLowerCase():short(t)};
 /* page d'auteur sans rubrique de poésie : on reconnaît les recueils à leur titre, une seule édition de chacun */
-const byTitle=all=>{const one=new Map();all.filter(x=>/po[eé]sies?\b|po[eè]mes\b|\bvers\b|\bpoems\b|\bpoetry\b|gedichte|poesías|poesie\b|стих|поэмы/i.test(x.t)&&!/trad|notes|variantes|Edgar Po[eë]|préface/i.test(x.t))
+const byTitle=all=>{const one=new Map();all.filter(x=>/po[eé]sies?\b|po[eè]mes\b|\bvers\b|\bpoems\b|\bpoetry\b|gedichte|poesías|poesie\b|стих|поэмы|wiersze|poezje|ποιήματα|ديوان|دیوان|詩|诗|歌集/i.test(x.t)&&!/trad|notes|variantes|Edgar Po[eë]|préface/i.test(x.t))
  .forEach(x=>{const k=norm(x.t.split('/')[0].replace(/\([^)]*\)/g,''));if(!one.has(k))one.set(k,x)});return[...one.values()]};
 async function works(a,box,live){if(!a.w)return;const wait=el('p',{class:'mu'},'Chargement des œuvres…');box.append(wait);
  let all;try{all=await authorWorks(a)}catch(e){wait.textContent='Œuvres non chargées. Réessayez plus tard.';return}
  if(!live())return;wait.remove();
  /* un auteur sans recueil reçoit ceux des rubriques de poésie */
- if(!a.c.length&&!a.auto){let poetry=all.filter(x=>/po[eéè]|verse|gedicht|lyrik|стих|поэ|лирик/i.test(x.section));if(!poetry.length)poetry=byTitle(all);if(poetry.length){a.c=poetry.map(x=>x.t);a.auto=true;save();draw();return}}
+ if(!a.c.length&&!a.auto){let poetry=all.filter(x=>/po[eéè]|verse|gedicht|lyrik|стих|поэ|лирик|ποίη|ποιήμ|wiersz|poez|شعر|قصائد|詩|诗|歌|俳/i.test(x.section));if(!poetry.length)poetry=byTitle(all);if(poetry.length){a.c=poetry.map(x=>x.t);a.auto=true;save();draw();return}}
  let section;all.filter(x=>!a.c.includes(x.t)&&!hidden(a.l,x.t)).forEach(x=>{if(x.section!==section){section=x.section;box.append(el('h2',{},section))}
   box.append(row(label(x.t),null,()=>show(collection(a,x.t)),x.y))})}
 const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append(title);
@@ -757,7 +764,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  chips.classList.add('line');
  stripTitle(text,[item.t,item.c]);
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
- box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);layLines(text);stanzas(text);dress(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
+ box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);if(['ar','fa'].includes(item.l))text.dir='rtl';layLines(text);stanzas(text);dress(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
  if(live())box.append(tools(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))])));
  if(live())discover(box,item,text.textContent,live)};
@@ -1077,7 +1084,7 @@ function translation(box,item,live){const k=key(item),zone=el('div'),found=el('d
  zone.append(el('div',{class:'bar'},go,btn(S.tr[k]?'Modifier ma traduction':'Coller une traduction',paste)),found,
   el('p',{},el('a',{href:'https://duckduckgo.com/?q='+encodeURIComponent(`"${title}" ${name} traduction française`),target:'_blank',rel:'noopener'},'Chercher sur le web')))}
 /* audio */
-const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9\p{Script=Cyrillic}]+/gu,' ').trim();
+const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9ł\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{Script=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]+/gu,' ').trim();
 const has=(hay,needle)=>(' '+norm(hay)+' ').includes(' '+norm(needle)+' ');
 async function commons(item){const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`filetype:audio ${short(item.t)} ${item.a.split(' ').pop()}`,gsrnamespace:6,gsrlimit:20,prop:'videoinfo',viprop:'url|size|derivatives'});
  return Object.values(j.query?.pages||{}).filter(p=>isReading(p)&&has(p.title,short(item.t))).map(p=>{const v=p.videoinfo[0],mp3=v.derivatives?.find(d=>d.type?.includes('mpeg'));return{name:p.title.replace(/^File:/,''),src:mp3?mp3.src:v.url,from:'Wikimedia Commons'}})}
@@ -1205,7 +1212,7 @@ async function onThisDay(box,live){const d=new Date(),date=String(d.getMonth()+1
   ...events.map(x=>el('p',{},x.year+' : '+x.text+' ',x.url?el('a',{href:x.url,target:'_blank',rel:'noopener'},'Wikipédia'):null)));
  if(!poets.length&&!events.length)list.append(el('p',{class:'mu'},'Rien trouvé sur la poésie à cette date.'))}
 /* poètes de la même langue, nés à la même époque qu'un de vos auteurs (Wikidata) */
-const LANGQ={fr:'Q150',en:'Q1860',de:'Q188',it:'Q652',es:'Q1321',pt:'Q5146',la:'Q397',ru:'Q7737'};
+const LANGQ={fr:'Q150',en:'Q1860',de:'Q188',it:'Q652',es:'Q1321',pt:'Q5146',la:'Q397',ru:'Q7737',el:'Q9129',pl:'Q809',ar:'Q13955',zh:'Q7850',fa:'Q9168',ja:'Q5287'};
 const nearMemo=new Map();
 function neighbours(l,y){const k=l+y;if(!nearMemo.has(k)){const from=Math.max(1,y-25),iso=v=>String(v).padStart(4,'0')+'-01-01T00:00:00Z';
  const q=`SELECT ?a ?aLabel ?d ?page ?n WHERE{?a wdt:P106 wd:Q49757;wdt:P1412 wd:${LANGQ[l]};wdt:P569 ?d;wikibase:sitelinks ?n. FILTER(?d>="${iso(from)}"^^xsd:dateTime&&?d<"${iso(y+25)}"^^xsd:dateTime) ?page schema:about ?a;schema:isPartOf <https://${l}.wikisource.org/>. SERVICE wikibase:label{bd:serviceParam wikibase:language "fr,${l},en,mul".}} ORDER BY DESC(?n) LIMIT 40`;
@@ -1231,7 +1238,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 67'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 68'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
