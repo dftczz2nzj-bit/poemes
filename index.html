@@ -10,6 +10,7 @@
 body{margin:0;min-height:100vh;--page:color-mix(in srgb,var(--lv,var(--bg)) 50%,var(--bg));background:var(--page);color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
 h1{font:600 1.8824rem/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
+details.fold{margin:2px 0}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
 details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
 h2{font-size:0.7059rem;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:10px 15px}
@@ -990,7 +991,10 @@ async function librivox(item){const last=item.a.split(' ').pop();
   return mp3s(m.files).filter(f=>has(f.title,short(item.t))).map(f=>({name:f.title,src:`https://archive.org/download/${d.identifier}/${encodeURIComponent(f.name)}`,from:'LibriVox'}))}catch(e){return[]}}));
  return found.flat().slice(0,8)}
 const player=(name,src)=>el('div',{},el('p',{class:'mu'},name),el('audio',{controls:'',preload:'none',src}));
-async function audio(box,item,live){const k=key(item),zone=el('div');box.append(el('h2',{},'Écouter'),zone);
+/* rubrique repliée, qui reste ouverte quand on vient d'y ajouter quelque chose */
+let unfolded='';
+function fold(title,id){const zone=el('div'),d=el('details',{class:'fold'},el('summary',{},el('h2',{},title)),zone);if(unfolded===id){d.open=true;unfolded=''}return[d,zone]}
+async function audio(box,item,live){const k=key(item),[listening,zone]=fold('Écouter','son:'+k),[reading,mine]=fold('Ma lecture','voix:'+k);box.append(listening,reading);
  (S.audio[k]||[]).forEach(u=>zone.append(player('Lien ajouté',u)));
  const found=el('div'),search=btn('Chercher un enregistrement',async()=>{search.disabled=true;found.replaceChildren(el('p',{},'Recherche…'));
   const r=await Promise.allSettled([commons(item),librivox(item)]),all=r.flatMap(x=>x.value||[]),failed=r.some(x=>x.status==='rejected');
@@ -998,12 +1002,11 @@ async function audio(box,item,live){const k=key(item),zone=el('div');box.append(
   if(!all.length)found.append(el('p',{},failed?'La recherche a échoué en partie. Réessayez ou utilisez les liens.':'Rien trouvé automatiquement. Essayez les liens ci-dessous.'));search.disabled=false},'p');
  const q=encodeURIComponent(`${short(item.t)} ${item.a}`),ext=(t,u)=>el('a',{href:u,target:'_blank',rel:'noopener'},t);
  zone.append(search,found,el('p',{},ext('YouTube','https://www.youtube.com/results?search_query='+q),' · ',ext('Littérature audio','https://www.litteratureaudio.com/?s='+encodeURIComponent(short(item.t)))),
-  btn('Ajouter un lien audio',()=>{const u=prompt('Adresse https du fichier audio');if(u&&u.startsWith('https://')){(S.audio[k]??=[]).push(u);save();draw()}}));
- const mine=el('div');zone.append(el('h2',{},'Ma lecture'),mine);
+  btn('Ajouter un lien audio',()=>{const u=prompt('Adresse https du fichier audio');if(u&&u.startsWith('https://')){(S.audio[k]??=[]).push(u);save();unfolded='son:'+k;draw()}}));
  const saved=await db('rec','readonly',s=>s.get(k)).catch(()=>null);if(!live())return;
  let rec;const toggle=btn('● Enregistrer',async()=>{if(rec&&rec.state==='recording'){rec.stop();return}
   try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>parts.push(e.data);
-   rec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());await db('rec','readwrite',s=>s.put(new Blob(parts,{type:rec.mimeType}),k));if(live())draw()};rec.start();toggle.textContent='■ Arrêter'}
+   rec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());await db('rec','readwrite',s=>s.put(new Blob(parts,{type:rec.mimeType}),k));if(live()){unfolded='voix:'+k;draw()}};rec.start();toggle.textContent='■ Arrêter'}
   catch(e){alert('Micro indisponible ou non autorisé.')}});
  if(saved)mine.append(el('audio',{controls:'',src:URL.createObjectURL(saved)}));mine.append(toggle)}
 
@@ -1130,7 +1133,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 54'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 55'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
