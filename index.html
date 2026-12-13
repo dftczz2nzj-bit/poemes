@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#11100f;--fg:#ede6da;--card:rgba(255,255,255,.055);--ac:#d9b36c;--mu:#b7b0a6;--ln:rgba(255,255,255,.13)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;background:color-mix(in srgb,var(--lv,var(--bg)) 50%,var(--bg));color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
+body{margin:0;min-height:100vh;--page:color-mix(in srgb,var(--lv,var(--bg)) 50%,var(--bg));background:var(--page);color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
 h1{font:600 1.8824rem/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
 details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
@@ -34,7 +34,14 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .chip{display:flex;align-items:center;gap:6px;border:0;background:none;padding:8px 10px;font-size:.8824rem}
 .source{display:flex;gap:2px;margin-right:auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:2px}
 .top{flex-wrap:wrap}.top:empty{display:none}.hasard{margin-left:auto}
-.portrait{display:block;width:9rem;height:11rem;object-fit:cover;object-position:top;border-radius:14px;border:1px solid var(--ln);margin:4px 0 10px}
+.hero{position:relative;height:calc(25vh + env(safe-area-inset-top));margin:calc(-1 * env(safe-area-inset-top) - 14px) -18px -34px;background:var(--card);overflow:hidden}
+.hero img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.25),transparent 30%,transparent 45%,var(--page) 100%)}
+.hero .back{position:absolute;z-index:2;left:18px;top:calc(env(safe-area-inset-top) + 10px);margin:0;background:rgba(0,0,0,.5);color:#fff;border-color:transparent}
+.hero~.titlebar{position:relative}.hero~.titlebar h1{margin-top:0}
+.by{margin-top:-6px}.lnk{display:inline;border:0;background:none;padding:6px 0;border-radius:0;color:var(--ac);font:inherit;text-align:left}
+.full{display:block;width:100%;max-height:55vh;object-fit:contain;border-radius:12px;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid button{padding:0;border-radius:10px;overflow:hidden;aspect-ratio:1}.grid img{display:block;width:100%;height:100%;object-fit:cover}.grid button.p{border:3px solid var(--ac)}
 .titlebar{display:flex;gap:12px;align-items:flex-start}.titlebar h1{flex:1;min-width:0;overflow-wrap:break-word}
 .plus.back{background:var(--ac);color:#17131d;font-size:1.6rem;line-height:1}
 .back{width:44px;height:44px;flex:none;margin-top:10px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
@@ -94,7 +101,7 @@ async function draw(){closePick();const my=++token,box=el('div');const again=sta
  if(stack.length>1){const top=el('div',{class:'bar top'});if(again)top.append(btn('Un autre au hasard',again,'p hasard'));
   /* le bouton retour se range à gauche du titre dès que l'écran l'a posé */
   const round=el('button',{class:'back','aria-label':'Retour',onclick:back}),head=el('div',{class:'titlebar'},round);round.innerHTML=svg('<path d="M14.500 5.500L8 12l6.500 6.500"/>');
-  box.append(top,head);new MutationObserver((m,o)=>{const h=box.querySelector(':scope>h1');if(h){head.append(h);o.disconnect()}}).observe(box,{childList:true})}$.replaceChildren(box);scrollTo(0,0);
+  box.append(head,top);new MutationObserver((m,o)=>{const h=box.querySelector(':scope>h1');if(h){head.append(h);o.disconnect()}}).observe(box,{childList:true})}$.replaceChildren(box);scrollTo(0,0);
  try{await stack[stack.length-1](box,()=>my===token)}catch(e){box.append(el('p',{},'Impossible de charger. Vérifiez la connexion. ('+e.message+')'),btn('Réessayer',draw))}}
 
 /* Wikisource */
@@ -320,6 +327,7 @@ function saveBar(a,title){const item={l:a.l,t:title,a:a.n,c:title,book:true};ret
 /* un recueil gardé dans une liste se rouvre chez son auteur */
 const openBook=i=>{const a=byName(i.a);show(collection(a.l?view(a,i.l):{n:i.a,l:i.l,c:[]},i.t))};
 const poemsOnly=l=>l.filter(i=>!i.book);
+const openAuthor=(n,l)=>{const a=byName(n);show(author(S.authors.includes(a)?a:{n,l,c:[],preview:true}))};
 const byName=n=>S.authors.find(a=>a.n===n)||S.authors.find(a=>a.n.split(' ').pop()===n.split(' ').pop())||{n};
 const tint=a=>document.body.style.setProperty('--lv',colour(a)||'var(--bg)');
 function randomPoem(a){const b=btn('Un poème au hasard',async()=>{b.disabled=true;b.textContent='Tirage…';const from=stack.length,my=token;
@@ -357,7 +365,7 @@ function authorFlag(a){const b=birth(a),c=a.info?.country,old=c?.place==='Q2044'
 /* complète en arrière-plan le pays des auteurs pas encore renseignés */
 const tried=new Set();let enriching=false;
 async function enrich(){if(enriching)return;enriching=true;let changed=false;
- for(const a of[...S.authors]){if((a.info?.v===5&&a.info.country)||tried.has(a))continue;tried.add(a);
+ for(const a of[...S.authors]){if((a.info?.v===6&&a.info.country)||tried.has(a))continue;tried.add(a);
   try{if(!a.w){const t=await findAuthors(a.l,a.n),exact=t.find(x=>norm(x.replace(/^[^:]+:/,''))===norm(a.n))||SEEDPAGE[a.n];if(!exact)continue;await link(a,exact)}
    const i=await wikipedia(a);if(i){a.info=i;adopt(a);changed=true}}catch(e){}}
  enriching=false;const q=$.querySelector('input[type=search]');if(changed&&stack.length===1&&stack[0]===home&&!q?.value&&document.activeElement!==q)draw()}
@@ -422,14 +430,15 @@ async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'page
  const id=Object.values(j.query.pages)[0]?.pageprops?.wikibase_item;if(!id)return null;
  const e=(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|sitelinks'})).entities[id];
  const file=e.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+ const big=file?'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)+'?width=960':'';
  const n=k=>{const m=e.claims?.[k]?.[0]?.mainsnak?.datavalue?.value?.time?.match(/^([+-])0*(\d+)/);return m?(m[1]==='-'?-m[2]:+m[2]):null};
  const y=k=>{const v=n(k);return v===null?'':v<0?-v+' av. J.-C.':String(v)};
  const lang=e.sitelinks?.frwiki?'fr':'en',title=e.sitelinks?.[lang+'wiki']?.title,info={b:n('P569'),life:!y('P569')?'':y('P570')?`${y('P569')} – ${y('P570')}`:n('P569')<1900?`né en ${y('P569')}`:`${y('P569')} – `};
  if(title){const r=await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g,'_'))}`);
   if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page;info.img=w.thumbnail?.source}}
- if(!info.img&&file)info.img='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)+'?width=330';
+ info.img=big||info.img;
  const langsOf=k=>(e.claims?.[k]||[]).map(c=>QLANG[c.mainsnak?.datavalue?.value?.id]).filter(Boolean);
- info.v=5;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
+ info.v=6;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
  info.country=await birthCountry(e).catch(()=>null);
  info.sites={};Object.entries(e.sitelinks||{}).forEach(([k,v])=>{const l=k.match(/^(\w+)wikisource$/)?.[1];if(LANGS[l])info.sites[l]=v.title});
  return info}
@@ -446,9 +455,8 @@ async function profile(a,box,live){
   if(exact)await link(a,exact);
   else{if(t.length)box.append(el('h2',{},'Quel auteur est-ce ?'),...pick(a,t,async w=>{await link(a,w);draw()}));
    else box.append(el('p',{class:'mu'},'Aucune page d’auteur trouvée sur ce Wikisource. Essayez le nom complet.'));return}}
- if(a.info?.v!==5||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
+ if(a.info?.v!==6||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
  if(!live())return;
- if(a.info?.img){const img=el('img',{class:'portrait',src:a.info.img,alt:'Portrait de '+a.n});img.onerror=()=>img.remove();box.append(img)}
  if(a.info?.life)box.append(el('p',{class:'mu'},a.info.life));
  if(a.info?.text||a.info?.url)box.append(el('details',{},el('summary',{},'Biographie'),a.info.text?el('p',{},a.info.text):null,
   a.info.url?el('p',{},el('a',{href:a.info.url,target:'_blank',rel:'noopener'},'Lire sur Wikipédia')):null))}
@@ -468,7 +476,9 @@ const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append
  /* pas encore dans mes auteurs : « + » à droite du nom */
  if(a.preview)queueMicrotask(()=>title.parentElement.append(el('button',{class:'back plus','aria-label':'Ajouter à mes auteurs',title:'Ajouter à mes auteurs',
   onclick:()=>{delete a.preview;if(!S.authors.includes(a))S.authors.push(a);save();draw()}},'+')));
- const head=el('div');box.append(head);await profile(a,head,live).catch(()=>head.append(el('p',{class:'mu'},'Fiche non chargée. Vérifiez la connexion.')));if(!live())return;tint(a);
+ const head=el('div');box.append(head);const top=box.querySelector('.top');if(top)head.after(top);
+ const portrait=()=>{if(a.info?.img&&!box.querySelector('.hero'))picture(hero(box),a.info.img,'Portrait de '+a.n,()=>unhero(box))};
+ queueMicrotask(portrait);await profile(a,head,live).catch(()=>head.append(el('p',{class:'mu'},'Fiche non chargée. Vérifiez la connexion.')));if(!live())return;tint(a);portrait();
  const langs=a.l==='fr'?['fr']:['fr',a.l],body=el('div');
  if(!langs.includes(a.cur))a.cur=sitesOf(a).fr?'fr':a.l;
  const render=async()=>{const mine=a.cur,v=view(a,mine),alive=()=>live()&&a.cur===mine,zone=el('div'),tabs=el('div',{class:'bar tabs'});
@@ -620,6 +630,7 @@ function turner(box,text,item,seq,live){seq=seq&&poemsOnly(seq);const bar=el('di
   box.addEventListener('touchend',e=>{if(!on)return;const t=e.changedTouches[0],dx=t.clientX-x;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(t.clientY-y))go(dx<0?1:-1)},{passive:true})};
  if(seq)ready(seq);else if(item.c&&!isPdb(item.t))contents({l:item.l,n:item.a},item.c).then(r=>ready(r.map(x=>({l:item.l,t:x.t,a:item.a,c:item.c})))).catch(()=>{})}
 const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,item.t))return splitView(item.l,item.t,item.a,box);
+ const banner=S.art?.[key(item)]?.none?null:hero(box);
  const wait=el('p',{},'Chargement…');box.append(wait);
  let html=await db('txt','readonly',s=>s.get(key(item))).catch(()=>null);
  if(!html&&isPart(item.t)){const part=findPart(sections(await textOf(item.l,baseOf(item.t))),item.t.slice((baseOf(item.t)+CUT).length));if(!part)throw Error('passage introuvable');html=part.html}
@@ -631,7 +642,14 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  S.last={l:item.l,t:item.t,a:item.a,c:item.c};save();
  const text=el('div',{class:'poem',lang:item.l});text.append(clean(new DOMParser().parseFromString(html,'text/html').body));
  const from=item.c||item.t.split('/')[0],y=year(from)||year(item.t),shown=wsDate||y,written=text.textContent.trim().match(/\n\s*(1[5-9]\d\d)\.?$/)?.[1];
- box.append(el('h1',{},short(item.t)),el('p',{class:'mu'},[item.a||null,shown?`${from.replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,'')}, ${shown}${wsDate?' (Wikisource)':''}`:null,written?`daté de ${written}`:null,isPdb(item.t)?'PoetryDB':null].filter(Boolean).join(' · ')));
+ const link=(t,fn)=>el('button',{class:'lnk',onclick:fn},t),bits=[];
+ if(item.a)bits.push(link(item.a,()=>openAuthor(item.a,item.l)));
+ if(item.c&&item.c!==item.t||item.t.includes('/'))bits.push(link(label(from).replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,''),()=>openBook({a:item.a,l:item.l,t:from})));
+ if(shown)bits.push(shown+(wsDate?' (Wikisource)':''));if(written)bits.push('daté de '+written);if(isPdb(item.t))bits.push('PoetryDB');
+ const by=el('p',{class:'mu by'},...bits.flatMap((x,i)=>i?[' · ',x]:[x]));
+ box.append(el('h1',{},short(item.t)),by);const top=box.querySelector('.top');if(top)by.after(top);
+ const era=+String(shown||written||'').match(/1\d{3}|20\d\d/)?.[0]||(byName(item.a).info?.b?byName(item.a).info.b+35:0);
+ artwork(box,banner,item,text.textContent,era,live);
  const chips=el('div',{class:'bar'});Object.keys(S.lists).forEach(n=>{const on=inList(n,item),d=n==='À apprendre'?LEARN:ICONS[n];
   const c=btn(d?'':(on?'✓ ':'+ ')+n,()=>{toggleList(n,item);draw()},[d?'ic':'',on?'p':''].join(' ').trim());
   if(d){c.innerHTML=svg(d,on&&n!=='À apprendre');c.setAttribute('aria-label',n);c.setAttribute('aria-pressed',String(on));c.title=n}chips.append(c)});
@@ -649,6 +667,115 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
 function wrap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),all=[];while(w.nextNode())all.push(w.currentNode);
  all.forEach(n=>{if(!/\p{L}/u.test(n.textContent))return;const f=document.createDocumentFragment();
   n.textContent.split(/(\p{L}+)/u).forEach((s,i)=>f.append(i%2?el('span',{class:'w'},s):s));n.replaceWith(f)})}
+
+/* ---- images en tête de page ---- */
+function hero(box){const h=el('div',{class:'hero'}),b=box.querySelector('.titlebar>.back:not(.plus)');if(b)h.append(b);box.prepend(h);return h}
+function unhero(box){const h=box.querySelector(':scope>.hero');if(!h)return;const b=h.querySelector('.back');if(b)box.querySelector('.titlebar')?.prepend(b);h.remove()}
+function picture(h,src,alt,fail){h.querySelector('img')?.remove();const img=el('img',{src,alt});img.onerror=()=>{img.remove();fail?.()};h.prepend(img)}
+
+/* ---- tableaux : le sujet vient des mots du poème, gardés seulement s'ils peuvent se peindre ----
+   nom affiché ; libellés anglais dans Wikidata ; mots en fr|en|de|it|es|pt|la */
+const THEMES=[
+['mer','sea,seascape','mer mers vague vagues flot flots océan océans écume rivage grève marée houle|sea seas ocean wave waves tide shore foam|meer see welle wellen flut strand ufer|mare mari onda onde flutti lido|mar mares ola olas orilla espuma|mar mares onda ondas praia|mare maris pontus unda undis litus'],
+['navire','ship,boat,sailing ship','navire navires vaisseau vaisseaux barque bateau nef voiles marins matelot matelots|ship ships boat boats sail sails sailor|schiff schiffe boot kahn segel|nave navi barca vela vele|barco nave barca vela velas|navio barco nau vela|navis navem ratis carina vela'],
+['nuit','night,nocturne','nuit nuits minuit ténèbres nocturne|night nights midnight darkness|nacht nächte dunkel finsternis|notte notti tenebre|noche noches tinieblas|noite noites trevas|nox noctis nocte tenebrae'],
+['lune','Moon,moonlight,full moon','lune lunaire|moon moonlight|mond mondlicht mondschein|luna|luna|lua luar|luna lunae'],
+['soleil couchant','sunset,Sun,sunrise','soleil soleils couchant crépuscule aurore aube|sun sunset sunrise dawn dusk twilight|sonne abendrot dämmerung morgenrot|sole tramonto alba aurora|sol ocaso alba aurora crepúsculo|sol crepúsculo aurora alvorada|sol solis aurora vesper'],
+['étoiles','star,starry sky','étoile étoiles astre astres|star stars|stern sterne|stella stelle astri|estrella estrellas astros|estrela estrelas astros|stella stellae sidera astra'],
+['ciel et nuages','cloud,sky','nuage nuages nue nues azur ciel cieux|cloud clouds sky skies heaven|wolke wolken himmel|nube nubi nuvole cielo|nube nubes cielo|nuvem nuvens céu|nubes nubila caelum'],
+['orage','storm,tempest,lightning','orage orages tempête tempêtes tonnerre foudre éclair ouragan|storm storms tempest thunder lightning|sturm gewitter donner blitz|tempesta tuono fulmine|tormenta tempestad trueno rayo|tempestade trovão|procella tempestas fulmen'],
+['neige et hiver','snow,winter landscape,winter','neige neiges hiver hivers givre glace frimas|snow winter frost ice|schnee winter frost eis|neve inverno gelo|nieve invierno hielo|neve inverno gelo|nix nives hiems glacies'],
+['automne','autumn','automne automnes feuilles vendanges|autumn leaves|herbst laub blätter|autunno foglie|otoño hojas|outono folhas|autumnus folia'],
+['printemps','spring','printemps avril bourgeons|spring april blossom|frühling lenz|primavera|primavera|primavera|ver veris'],
+['forêt','forest,woodland','forêt forêts bois bosquet taillis|forest wood woods grove|wald wälder forst hain|foresta selva bosco|bosque selva|floresta bosque selva|silva silvae nemus lucus'],
+['arbre','tree','arbre arbres chêne chênes saule peuplier sapin|tree trees oak willow pine|baum bäume eiche linde tanne|albero alberi quercia|árbol árboles roble|árvore árvores carvalho|arbor quercus pinus'],
+['montagne','mountain,mountain landscape','montagne montagnes mont monts cime cimes sommet rocher rochers|mountain mountains hill hills peak rock|berg berge gipfel fels|monte monti montagna vetta|monte montes montaña cumbre|monte montes montanha serra|mons montis montes saxa'],
+['rivière','river','fleuve fleuves rivière ruisseau source|river rivers stream brook|fluss strom bach quelle|fiume fiumi ruscello|río ríos arroyo|rio rios ribeiro|flumen amnis rivus'],
+['lac','lake,pond','lac lacs étang étangs marais|lake pond mere|teich weiher|lago stagno|lago estanque|lago lagoa|lacus stagnum'],
+['jardin','garden,park','jardin jardins parc verger|garden gardens orchard|garten gärten|giardino giardini orto|jardín jardines huerto|jardim jardins pomar|hortus horti'],
+['fleurs','flower,bouquet','fleur fleurs bouquet lys lis violette violettes|flower flowers lily lilies violet|blume blumen blüte lilie veilchen|fiore fiori giglio|flor flores lirio|flor flores lírio|flos flores lilium'],
+['rose','rose','rose roses|rose roses|rose rosen|rosa|rosa rosas|rosa rosas|rosa rosae rosas'],
+['champs','wheat field,field,harvest','champ champs blé blés moisson moissons plaine sillon prairie|field fields wheat harvest meadow corn|feld felder wiese ernte korn|campo campi grano prato messe|campo campos trigo prado cosecha|campo campos trigo prado|ager agri arva seges messis'],
+['chat','cat','chat chats|cat cats|katze katzen kater|gatto gatti gatta|gato gatos gata|gato gatos|feles'],
+['chien','dog','chien chiens lévrier|dog dogs hound hounds|hund hunde|cane cani|perro perros|cão cães|canis canes'],
+['cheval','horse','cheval chevaux coursier cavalier galop|horse horses steed rider|pferd pferde ross reiter|cavallo cavalli destriero|caballo caballos corcel jinete|cavalo cavalos cavaleiro|equus equi eques'],
+['oiseaux','bird','oiseau oiseaux alouette rossignol hirondelle colombe|bird birds lark nightingale swallow dove|vogel vögel lerche nachtigall taube|uccello uccelli usignolo rondine colomba|pájaro pájaros ave aves ruiseñor paloma|pássaro pássaros ave aves rouxinol pomba|avis aves columba'],
+['cygne','swan','cygne cygnes|swan swans|schwan schwäne|cigno cigni|cisne cisnes|cisne cisnes|cycnus olor'],
+['aigle','eagle','aigle aigles|eagle eagles|adler|aquila|águila|águia|aquila'],
+['hibou','owl','hibou hiboux chouette|owl owls|eule eulen|gufo civetta|búho lechuza|coruja mocho|bubo noctua'],
+['femme','woman','femme femmes dame belle maîtresse demoiselle|woman women lady maiden girl|frau frauen mädchen weib|donna donne fanciulla|mujer mujeres dama doncella|mulher mulheres dama donzela|femina mulier puella virgo'],
+['mère et enfant','mother,child','enfant enfants mère berceau|child children mother cradle|kind kinder mutter wiege|bambino bimbo madre culla|niño niña niños madre cuna|criança menino mãe berço|puer infans mater'],
+['amoureux','kiss,couple,lovers','baiser baisers amants amante étreinte|kiss kisses lovers embrace|kuss küsse liebende liebchen|bacio baci amanti|beso besos amantes|beijo beijos amantes|basia oscula amantes'],
+['vieillard','old man,old woman','vieillard vieillards vieux vieille|old elder|greis alte alter|vecchio vecchia|viejo vieja anciano|velho velha ancião|senex anus'],
+['roi','king,monarch,queen','roi rois reine trône couronne prince|king kings queen throne crown|könig königin thron krone|re regina trono corona|rey reina trono corona|rei rainha trono coroa|rex reges regina'],
+['guerre','battle,soldier,war','guerre guerres bataille combat soldat soldats armée épée|war battle soldier soldiers army sword|krieg schlacht soldat schwert heer|guerra battaglia soldato spada|guerra batalla soldado espada|guerra batalha soldado espada|bellum proelium miles arma'],
+['chevalier','knight','chevalier chevaliers armure lance|knight knights armour|ritter rüstung|cavaliere cavalieri armatura|caballero armadura|cavaleiro armadura|miles'],
+['mort','death,skull,skeleton','mort morte morts mourir trépas squelette crâne cadavre|death dead die skull skeleton|tod tot sterben leiche|morte morto morire teschio|muerte muerto morir calavera|morte morto morrer caveira|mors mortis funus'],
+['tombeau','tomb,grave,cemetery','tombe tombes tombeau tombeaux sépulcre cimetière linceul|tomb grave graves cemetery|grab gräber gruft friedhof|tomba sepolcro cimitero|tumba sepulcro cementerio|túmulo sepulcro cemitério|sepulcrum tumulus'],
+['ange','angel','ange anges archange séraphin|angel angels seraph|engel|angelo angeli|ángel ángeles|anjo anjos|angelus angeli'],
+['Christ','Jesus,Christ,crucifixion','christ jésus croix crucifix calvaire|christ jesus cross crucifix|christus jesus kreuz|cristo gesù croce|cristo jesús cruz|cristo jesus cruz|christus crux'],
+['Vierge','Mary,Madonna','vierge marie madone|mary madonna virgin|maria madonna jungfrau|maria madonna vergine|maría virgen|maria virgem|maria'],
+['église','church building,cathedral,church interior','église églises cathédrale chapelle clocher cloche cloches autel|church cathedral chapel steeple bell altar|kirche dom kapelle glocke altar|chiesa cattedrale campana altare|iglesia catedral campana altar|igreja catedral sino altar|templum ara'],
+['ville','city,townscape,street','ville villes cité rue rues faubourg toits|city town street streets roofs|stadt städte gasse straße|città via strade|ciudad calle calles|cidade rua ruas|urbs urbis oppidum'],
+['château et ruines','castle,ruins','château tour tours donjon ruine ruines palais|castle tower ruins palace|schloss burg turm ruine|castello torre rovine palazzo|castillo torre ruinas palacio|castelo torre ruínas palácio|arx turris ruina'],
+['danse','dance,dancer','danse danser danseuse bal ronde|dance dancing dancer|tanz tanzen reigen|danza ballo|danza baile|dança baile|chorus saltatio'],
+['musique','music,musician,musical instrument','musique chant violon lyre harpe flûte luth guitare|music song violin lyre harp flute lute|musik lied geige harfe flöte laute|musica canto violino lira arpa|música canto violín lira arpa|música canto violino lira harpa|carmen lyra tibia cithara'],
+['vin','wine,wine glass','vin vins coupe ivresse taverne|wine cup tavern drunk|wein becher schenke|vino coppa|vino copa taberna|vinho taça taberna|vinum vina poculum'],
+['feu','fire,candle,fireplace','feu flamme flammes brasier cendre cendres foyer|fire flame flames ashes hearth|feuer flamme asche herd|fuoco fiamma cenere|fuego llama ceniza|fogo chama cinza|ignis flamma cinis'],
+['miroir','mirror','miroir miroirs reflet|mirror reflection|spiegel|specchio|espejo|espelho|speculum'],
+['fenêtre','window','fenêtre fenêtres vitre croisée|window windows|fenster|finestra|ventana|janela|fenestra'],
+['sommeil','sleep,dream','sommeil dormir rêve rêves songe songes|sleep dream dreams slumber|schlaf traum träume|sonno sogno dormire|sueño sueños dormir|sono sonho dormir|somnus somnium'],
+['berger','shepherd,sheep','berger bergère troupeau moutons agneau brebis|shepherd sheep lamb flock|hirt schäfer schaf lamm herde|pastore gregge agnello|pastor rebaño oveja cordero|pastor rebanho ovelha cordeiro|pastor grex ovis agnus']];
+const COLS=['fr','en','de','it','es','pt','la'];
+const lexicon={};
+function lex(l){if(!lexicon[l]){const m=lexicon[l]=new Map(),c=COLS.indexOf(l);if(c>=0)THEMES.forEach((t,i)=>t[2].split('|')[c].split(' ').forEach(w=>m.set(w,i)))}return lexicon[l]}
+const wordsOf=t=>t.toLowerCase().match(/\p{L}+/gu)||[];
+/* un thème pèse selon ses répétitions, sa place dans le titre et sa rareté dans les poèmes déjà lus */
+async function subjects(item,text){const m=lex(item.l),score=new Map(),hit=(w,n)=>{const i=m.get(w)??(/s$/.test(w)?m.get(w.slice(0,-1)):undefined);if(i!==undefined)score.set(i,(score.get(i)||0)+n)};
+ wordsOf(text).forEach(w=>hit(w,1));wordsOf(short(item.t)).forEach(w=>hit(w,4));if(!score.size)return[];
+ const all=await db('txt','readonly',s=>s.getAll(IDBKeyRange.bound(item.l+':',item.l+':￿'),150)).catch(()=>[]);
+ const docs=all.map(h=>new Set(wordsOf(h.replace(/<[^>]*>/g,' ')).map(w=>m.get(w)).filter(i=>i!==undefined)));
+ return[...score].map(([i,n])=>({i,w:(1+Math.log(n))*(.4+Math.log((docs.length+2)/(docs.filter(d=>d.has(i)).length+1)))})).sort((a,b)=>b.w-a.w).slice(0,3)}
+async function depicting(labels,from,to){const q=`SELECT ?p ?img ?d ?n ?pLabel ?aLabel WHERE{hint:Query hint:optimizer "None".
+ VALUES ?l{${labels.split(',').map(x=>`"${x}"@en`).join(' ')}} ?x rdfs:label ?l. ?p wdt:P180 ?x. ?p wdt:P31 wd:Q3305213; wdt:P18 ?img; wikibase:sitelinks ?n. ?p wdt:P571 ?d. ${from?`FILTER(YEAR(?d)>=${from}&&YEAR(?d)<=${to})`:''}
+ OPTIONAL{?p wdt:P170 ?a} SERVICE wikibase:label{bd:serviceParam wikibase:language "fr,en,mul".}} ORDER BY DESC(?n) LIMIT 30`;
+ const r=await fetch('https://query.wikidata.org/sparql?'+new URLSearchParams({format:'json',query:q}));if(!r.ok)throw Error('erreur '+r.status);
+ return(await r.json()).results.bindings.map(b=>({id:b.p.value.split('/').pop(),img:b.img.value.replace(/^http:/,'https:'),title:b.pLabel?.value||'Sans titre',painter:b.aLabel&&!/^https?:|^Q\d+$/.test(b.aLabel.value)?b.aLabel.value:'Peintre inconnu',year:+b.d.value.match(/^-?\d+/)[0],n:+b.n.value}))}
+const found_=new Map();
+async function paintings(item,text,era){const k=key(item);if(found_.has(k))return found_.get(k);
+ let subs=await subjects(item,text);const guessed=subs.length>0;if(!guessed)subs=[{i:-1,w:1}];
+ const theme=s=>s.i<0?['paysage','landscape art,landscape']:THEMES[s.i];
+ const best=new Map();let failed=0;
+ for(const span of era?[30,90,0]:[0]){
+  const r=await Promise.allSettled(subs.map(s=>depicting(theme(s)[1],span?era-span:0,era+span)));
+  r.forEach((x,j)=>{if(x.status!=='fulfilled'){failed++;return}const s=subs[j],name=theme(s)[0],seen=new Set();
+   x.value.forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);const o=best.get(c.id)||{...c,score:0,why:[],span:span||999};if(!o.why.includes(name)){o.why.push(name);o.score+=s.w}best.set(c.id,o)})});
+  if(best.size>=9)break}
+ if(!best.size&&failed)throw Error('tableaux indisponibles');
+ const list=[...best.values()].sort((a,b)=>a.span-b.span||b.why.length-a.why.length||b.score-a.score||b.n-a.n).slice(0,18)
+  .map(({img,title,painter,year,why,id})=>({id,img,title,painter,year,why:guessed?why:[]}));
+ found_.set(k,list);return list}
+const sized=(u,w)=>u+(u.includes('?')?'&':'?')+'width='+w;
+/* le tableau choisi est gardé ; le premier choix est automatique */
+async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};let chosen=S.art[k];
+ const offer=()=>{unhero(box);if(!box.querySelector(':scope>.pickart'))box.append(el('div',{class:'bar pickart'},btn('Choisir un tableau',()=>gallery(box,item,text,era,live))))};
+ if(chosen?.none)return queueMicrotask(()=>live()&&offer());
+ if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : détails et changement');h.onclick=e=>{if(!e.target.closest('.back'))gallery(box,item,text,era,live)};
+ if(!chosen){try{chosen=(await paintings(item,text,era))[0]}catch(e){chosen=null}
+  if(!live())return;if(S.art[k])return;if(!chosen)return offer();S.art[k]=chosen;save()}
+ picture(h,sized(chosen.img,960),chosen.title+', '+chosen.painter,offer)}
+function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Tableau'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
+ veil.onclick=e=>e.target===veil&&close();document.body.append(veil);
+ const apply=c=>{S.art[k]=c;save();close();if(live())draw()};
+ const cur=S.art?.[k]?.none?null:S.art?.[k],grid=el('div',{},el('p',{class:'mu'},'Recherche de tableaux…'));
+ sheet.append(...(cur?[el('img',{class:'full',src:sized(cur.img,960),alt:cur.title}),el('h2',{},cur.title),el('p',{},cur.painter+(cur.year?', '+cur.year:'')),
+   el('p',{class:'mu'},cur.why?.length?'Choisi pour : '+cur.why.join(', '):'Aucun sujet reconnu dans le texte : un paysage de l’époque.'),
+   el('p',{},el('a',{href:'https://www.wikidata.org/wiki/'+cur.id,target:'_blank',rel:'noopener'},'Fiche du tableau'))]:[]),
+  el('h2',{},'Changer de tableau'),grid,
+  cur?btn('Retirer le tableau',()=>apply({none:true}),'row'):null,btn('Fermer',close,'row'));
+ paintings(item,text,era).then(list=>{if(!list.length){grid.replaceChildren(el('p',{class:'mu'},'Aucun tableau trouvé pour ce poème.'));return}
+  grid.replaceChildren(el('div',{class:'grid'},...list.map(c=>{const b=el('button',{class:c.id===cur?.id?'p':'',title:c.title+' · '+c.painter,'aria-label':c.title+', '+c.painter,onclick:()=>apply(c)},el('img',{loading:'lazy',src:sized(c.img,330),alt:''}));return b})))})
+  .catch(()=>grid.replaceChildren(el('p',{class:'mu'},'Recherche impossible. Réessayez plus tard.')))}
 
 /* traduction française d'un poème étranger */
 function translation(box,item,live){const k=key(item),zone=el('div'),found=el('div'),name=item.a,title=short(item.t);
@@ -809,7 +936,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 45'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 46'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
