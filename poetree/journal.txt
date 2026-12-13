@@ -1,0 +1,48 @@
+fr Auteur:Charles Baudelaire : 165 poèmes, 165 textes
+fr Auteur:Gérard de Nerval : 30 poèmes, 30 textes
+fr Auteur:Charles Péguy : 15 poèmes, 15 textes
+en Author:William Butler Yeats : 193 poèmes, 193 textes
+fr Auteur:William Butler Yeats : absent de PoeTree
+en Author:T. S. Eliot : 20 poèmes, 20 textes
+fr Auteur:T. S. Eliot : absent de PoeTree
+en Author:Gilbert Keith Chesterton : 165 poèmes, 165 textes
+fr Auteur:Gilbert Keith Chesterton : absent de PoeTree
+fr Auteur:José-Maria de Heredia : 121 poèmes, 121 textes
+fr Auteur:Ovide : absent de PoeTree
+it Autore:Dante Alighieri : 387 poèmes, 387 textes
+fr Auteur:Dante Alighieri : absent de PoeTree
+fr Auteur:François Villon : absent de PoeTree
+en Author:William Shakespeare (1564-1616) : absent de PoeTree
+fr Auteur:William Shakespeare : absent de PoeTree
+en Author:Percy Bysshe Shelley : 219 poèmes, 219 textes
+fr Auteur:Percy Bysshe Shelley : absent de PoeTree
+ru Автор:Александр Сергеевич Пушкин : 916 poèmes, 916 textes
+fr Auteur:Alexandre Pouchkine : absent de PoeTree
+fr Auteur:Arthur Rimbaud : 87 poèmes, 87 textes
+fr Auteur:Stéphane Mallarmé : 74 poèmes, 74 textes
+en Author:William Blake : 47 poèmes, 47 textes
+fr Auteur:William Blake : absent de PoeTree
+pt Autor:Fernando Pessoa : absent de PoeTree
+fr Auteur:Fernando Pessoa : absent de PoeTree
+en Author:Emily Dickinson : 445 poèmes, 445 textes
+fr Auteur:Emily Dickinson : absent de PoeTree
+en Author:John Henry Newman : 2 poèmes, 2 textes
+it Autore:Francesco Petrarca : 645 poèmes, 645 textes
+fr Auteur:Pétrarque : absent de PoeTree
+fr Auteur:Alfred de Musset : 208 poèmes, 208 textes
+ru Автор:Михаил Юрьевич Лермонтов : 473 poèmes, 473 textes
+fr Auteur:Mikhaïl Lermontov : absent de PoeTree
+en Author:Mikhail Yuryevich Lermontov : absent de PoeTree
+en Author:Hilaire Belloc : absent de PoeTree
+en Author:John Milton : absent de PoeTree
+fr Auteur:John Milton : absent de PoeTree
+en Author:Ezra Pound : 99 poèmes, 99 textes
+fr Auteur:Ezra Pound : absent de PoeTree
+it Autore:Gabriele D'Annunzio : absent de PoeTree
+en Author:Gabriele d'Annunzio : absent de PoeTree
+fr Auteur:Gabriele D’Annunzio : absent de PoeTree
+fr Auteur:Clément Marot : absent de PoeTree
+en Author:Dante Gabriel Rossetti : 97 poèmes, 97 textes
+fr Auteur:Dante Gabriel Rossetti : absent de PoeTree
+en Author:Christina Georgina Rossetti : 278 poèmes, 278 textes
+fr Auteur:Christina Rossetti : absent de PoeTree
