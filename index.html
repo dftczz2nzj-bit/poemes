@@ -673,7 +673,7 @@ function wrap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
 /* ---- images en tête de page ---- */
 function hero(box){const h=el('div',{class:'hero'}),b=box.querySelector('.titlebar>.back:not(.plus)');if(b)h.append(b);box.prepend(h);return h}
 function unhero(box){const h=box.querySelector(':scope>.hero');if(!h)return;const b=h.querySelector('.back');if(b)box.querySelector('.titlebar')?.prepend(b);h.remove()}
-function picture(h,src,alt,fail){h.querySelector('img')?.remove();const img=el('img',{src,alt});img.onerror=()=>{img.remove();fail?.()};h.prepend(img)}
+function picture(h,src,alt,fail){h.querySelector('img')?.remove();const img=el('img',{src,alt});img.onerror=()=>{img.remove();self.caches?.open('poemes-img').then(c=>c.delete(img.src)).catch(()=>{});fail?.()};h.prepend(img)}
 
 /* ---- tableaux : le sujet vient des mots du poème, gardés seulement s'ils peuvent se peindre ----
    nom affiché ; libellés anglais dans Wikidata ; mots en fr|en|de|it|es|pt|la */
@@ -1047,10 +1047,15 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 49'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 50'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* les images déjà choisies et les portraits sont mis de côté, un par un, sans attendre qu'on rouvre leur page */
+async function keepPictures(){if(!navigator.serviceWorker?.controller||!self.caches||!navigator.onLine)return;navigator.storage?.persist?.().catch(()=>{});
+ const c=await caches.open('poemes-img'),urls=[...Object.values(S.art||{}).filter(a=>a.img).map(a=>a.fixed?a.img:sized(a.img,960)),...S.authors.map(a=>a.info?.img).filter(Boolean)];
+ for(const u of urls){const abs=new URL(u,location.href).href;if(!await c.match(abs))await fetch(abs,{mode:'no-cors'}).catch(()=>{})}}
+setTimeout(()=>keepPictures().catch(()=>{}),4000);
 </script></body></html>
