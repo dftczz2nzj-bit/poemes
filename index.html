@@ -784,12 +784,34 @@ async function nearby_painters(item,text,era){const names=paintersFor(item.a,era
    if(titled.some(([,w])=>mine.has(w))){score+=4;why.unshift('même titre')}
    return{...c,score,rank:hash(item.t+c.id),why:why.length?'Peintre proche du poète ; dans le titre : '+why.join(', '):'Peintre proche du poète'}})
   .sort((a,b)=>b.score-a.score||a.rank-b.rank)}
+/* ---- tableaux choisis à la main, après lecture du poème ----
+   poète, titre, peintre, tableau, année, raison, fichier ou recherche sur Commons, mot exigé dans le nom du fichier */
+const CHOIX=[
+['nerval',/desdichado/,'Albrecht Dürer','Melencolia I (gravure)',1514,'Le « soleil noir de la Mélancolie » évoque souvent cette gravure.','Dürer Melencolia I',/melenc|melanch/i],
+['nerval',/myrtho/,'Joseph Wright of Derby','Le Vésuve vu du Pausilippe',1788,'Le Pausilippe et le volcan du poème.','Joseph Wright Vesuvius from Posillipo',/posil/i],
+['nerval',/horus/,'Peintre romain','Io accueillie par Isis (fresque de Pompéi)',0,'Isis, la déesse qui parle dans le poème.','File:Pompeii - Temple of Isis - Io and Isis - MAN.jpg',/isis/i],
+['nerval',/delfica/,'J. M. W. Turner','La Baie de Baïes, avec Apollon et la Sibylle',1823,'Les ruines italiennes et le retour des dieux antiques.','Turner Bay of Baiae Apollo and Sibyl',/baiae/i],
+['nerval',/daphne/,'Nicolas Poussin','Apollon amoureux de Daphné',1664,'Daphné et le laurier.','Poussin Apollo and Daphne Louvre',/daphn/i],
+['baudelaire',/hiboux/,'Caspar David Friedrich','Paysage avec tombe, cercueil et hibou (dessin)',1836,'La veille immobile du hibou.','File:Caspar David Friedrich - Landscape with Grave, Coffin and Owl - WGA08302.jpg',/owl|eule/i],
+['baudelaire',/spleen.*(souvenirs|mille ans)/,'Elihu Vedder','Celui qui interroge le Sphinx',1863,'Le vieux sphinx oublié dans le désert.','Elihu Vedder Questioner of the Sphinx',/sphinx/i],
+['baudelaire',/spleen.*pluvieux/,'Évariste-Vital Luminais','Les Énervés de Jumièges',1880,'De jeunes princes sans force, à la dérive.','Luminais Enervés de Jumièges',/jumi/i],
+['villon',/pendus/,'Pieter Bruegel l’Ancien','La Pie sur le gibet',1568,'Le gibet, au milieu du paysage.','Bruegel Magpie on the Gallows',/magpie|gallows|pie|galg|elster/i],
+['shelley',/ozymandias/,'David Roberts','Les Colosses de Memnon (lithographie)',1846,'Les colosses seuls dans le désert d’Égypte.','David Roberts statues of Memnon Thebes',/memnon/i]];
+const choiceFor=item=>{const a=norm(item.a||''),t=norm(item.t);return CHOIX.find(c=>(' '+a+' ').includes(' '+c[0]+' ')&&c[1].test(t))};
+const choicesFound=new Map();
+async function handPicked(item){const c=choiceFor(item);if(!c)return null;const[,,painter,title,year,why,query,must]=c;
+ if(!choicesFound.has(query)){const exact=query.startsWith('File:'),base={action:'query',prop:'imageinfo',iiprop:'url',iiurlwidth:960};
+  const ask=async p=>Object.values((await api('https://commons.wikimedia.org/w/api.php',{...base,...p})).query?.pages||{}).filter(x=>x.imageinfo&&must.test(x.title)&&!/detail|détail|\.pdf|\.djvu/i.test(x.title)).sort((a,b)=>(a.index||0)-(b.index||0))[0];
+  let hit=exact?await ask({titles:query}):null;
+  if(!hit)hit=await ask({generator:'search',gsrsearch:(exact?query.slice(5).replace(/\.\w+$/,'').replace(/ - WGA\d+| - MAN/,'').replace(/ - /g,' '):query)+' filetype:bitmap',gsrnamespace:6,gsrlimit:20});
+  if(!hit)return null;const v=hit.imageinfo[0];choicesFound.set(query,{id:'main'+hit.pageid,img:v.thumburl||v.url,url:v.descriptionurl,fixed:true,curated:true,v:2,title,painter,year,why})}
+ return choicesFound.get(query)}
 const found_=new Map();
 async function paintings(item,text,era){const k=key(item);if(found_.has(k))return found_.get(k);
- const direct=item.a?await Promise.allSettled([inspired(item),illustrations(item)]):[];
- const first=direct.flatMap(x=>x.value||[]).slice(0,9);let rest=[];
+ const direct=item.a?await Promise.allSettled([handPicked(item),inspired(item),illustrations(item)]):[];
+ const first=direct.flatMap(x=>x.value||[]).slice(0,9)/* le choix à la main vient en premier */;let rest=[];
  try{rest=await nearby_painters(item,text,era)}catch(e){if(!first.length)throw e}
- const list=[...first,...rest].slice(0,18).map(({id,img,title,painter,year,why,url,fixed})=>({id,img,title,painter,year,why,url,...(fixed?{fixed}:{}),v:2}));
+ const list=[...first,...rest].slice(0,18).map(({id,img,title,painter,year,why,url,fixed,curated})=>({id,img,title,painter,year,why,url,...(fixed?{fixed}:{}),...(curated?{curated}:{}),v:2}));
  if(list.length)found_.set(k,list);return list}
 const sized=(u,w)=>u+(u.includes('?')?'&':'?')+'width='+w;
 /* le tableau choisi est gardé ; le premier choix est automatique */
@@ -797,12 +819,14 @@ async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};if
  const offer=()=>{unhero(box);if(!box.querySelector(':scope>.pickart'))box.append(el('div',{class:'bar pickart'},btn('Choisir un tableau',()=>gallery(box,item,text,era,live))))};
  if(chosen?.none)return queueMicrotask(()=>live()&&offer());
  if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : détails et changement');h.onclick=e=>{if(!e.target.closest('.back'))gallery(box,item,text,era,live)};
+ /* un choix fait à la main remplace le tirage automatique, jamais le vôtre */
+ if(choiceFor(item)&&!chosen?.manual&&!chosen?.curated){const mine=await handPicked(item).catch(()=>null);if(!live())return;if(mine){chosen=S.art[k]=mine;save()}}
  if(!chosen){try{chosen=(await paintings(item,text,era))[0]}catch(e){chosen=null}
-  if(!live())return;if(S.art[k])return;if(!chosen)return offer();S.art[k]=chosen;save()}
+  if(!live())return;if(S.art[k])return;if(!chosen)return offer();if(!choiceFor(item)){S.art[k]=chosen;save()}}
  picture(h,chosen.fixed?chosen.img:sized(chosen.img,960),chosen.title+', '+chosen.painter,offer)}
 function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Tableau'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
  veil.onclick=e=>e.target===veil&&close();document.body.append(veil);
- const apply=c=>{S.art[k]=c;save();close();if(live())draw()};
+ const apply=c=>{S.art[k]={...c,manual:true};save();close();if(live())draw()};
  const cur=S.art?.[k]?.none?null:S.art?.[k],grid=el('div',{},el('p',{class:'mu'},'Recherche de tableaux…'));
  sheet.append(...(cur?[el('img',{class:'full',src:cur.fixed?cur.img:sized(cur.img,960),alt:cur.title}),el('h2',{},cur.title),el('p',{},cur.painter+(cur.year?', '+cur.year:'')),
    el('p',{class:'mu'},cur.why),
@@ -972,7 +996,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 47'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 48'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
