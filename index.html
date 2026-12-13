@@ -90,7 +90,7 @@ const SEED=[
 {n:'T. S. Eliot',l:'en',c:['Prufrock and Other Observations','Poems (Eliot)','The Waste Land']}];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 let S=load('poemes',{authors:SEED,lists:{'Favoris':[],'À apprendre':[]},audio:{}});
-const save=()=>{try{localStorage.setItem('poemes',JSON.stringify(S))}catch(e){alert('Impossible d’enregistrer sur cet appareil.')}};
+const save=()=>{try{localStorage.setItem('poemes',JSON.stringify(S));window.robotReady?.()}catch(e){alert('Impossible d’enregistrer sur cet appareil.')}};
 /* les trois listes de base ; « À lire » est ajoutée une fois aux sauvegardes existantes */
 const ensureLists=()=>{if(!S.v2){S.lists['À lire']??=[];S.v2=true;save()}};ensureLists();
 const $=document.getElementById('v');
@@ -185,11 +185,40 @@ const PTR='PoeTree:',isPtr=t=>t.startsWith(PTR),PTR_LANGS=['cs','de','en','es','
 /* PoeTree refuse les applications web (CORS) : un robot GitHub en copie les données dans poetree/ */
 async function ptrGet(path){const r=await fetch('poetree/'+path,{signal:AbortSignal.timeout?.(8000)});
  if(!r.ok)throw Object.assign(Error('PoeTree '+r.status),{status:r.status});return r.json()}
-let ptrList;
+let ptrList,ptrAt=0;
+const ptrIndex=fresh=>{if(fresh||!ptrList){ptrAt=Date.now();ptrList=ptrGet('index.json').catch(e=>{ptrList=undefined;if(e.status===404)return{};throw e})}return ptrList};
 /* null : auteur pas (encore) copié ; erreur : fichiers injoignables */
 async function ptrAuthor(a){if(!PTR_LANGS.includes(a.l)||!a.w)return null;
- ptrList??=ptrGet('index.json').catch(e=>{ptrList=undefined;if(e.status===404)return{};throw e});
- const known=(await ptrList)[a.l+':'+a.w];return known?ptrGet(known.f+'.json'):null}
+ const k=a.l+':'+a.w;let known=(await ptrIndex())[k];
+ if(!known&&Date.now()-ptrAt>60000)known=(await ptrIndex(true))[k];
+ return known?.n?ptrGet(known.f+'.json'):null}
+/* un auteur pas encore copié : l'application demande au robot GitHub de le faire (clé gardée sur cet appareil) */
+const ROBOT='https://api.github.com/repos/dftczz2nzj-bit/poemes/actions/workflows/poetree.yml';
+const githubKey=()=>{try{return localStorage.getItem('github')||''}catch(e){return''}};
+const ptrWanted=()=>[...new Map(S.authors.flatMap(a=>[a,...Object.values(a.v||{})]).filter(x=>PTR_LANGS.includes(x.l)&&x.w).map(x=>[x.l+':'+x.w,{l:x.l,w:x.w}])).values()];
+let robotTrouble='',robotTimer,robotBusy=false;
+async function askRobot(force){if(!githubKey()||robotBusy||!navigator.onLine)return 0;robotBusy=true;
+ try{let sent={};try{sent=JSON.parse(localStorage.getItem('robot'))||{}}catch(e){}
+  const recent=x=>Date.now()-(sent[x.l+':'+x.w]||0)<6*3600e3,done=x=>sent[x.l+':'+x.w]===-1;
+  if(!force&&!ptrWanted().some(x=>!done(x)&&!recent(x)))return 0;
+  const index=await ptrIndex(true),missing=[];ptrWanted().forEach(x=>{const k=x.l+':'+x.w;if(index[k])sent[k]=-1;else missing.push(x)});
+  /* tous les manquants à chaque demande : une demande en attente peut être remplacée par la suivante */
+  if(missing.length&&(force||missing.some(x=>!recent(x)))){const r=await fetch(ROBOT+'/dispatches',{method:'POST',headers:{Authorization:'Bearer '+githubKey(),Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main',inputs:{auteurs:JSON.stringify(missing.slice(0,100))}})});
+   if(!r.ok)throw Error(r.status===401?'clé refusée ou expirée':r.status===403||r.status===404?'la clé n’a pas le droit « Actions » sur poemes':'erreur '+r.status);
+   missing.forEach(x=>sent[x.l+':'+x.w]=Date.now())}
+  try{localStorage.setItem('robot',JSON.stringify(sent))}catch(e){}
+  robotTrouble='';return missing.length}
+ catch(e){robotTrouble=e.message;if(force)throw e;return 0}
+ finally{robotBusy=false}}
+const robotSoon=()=>{clearTimeout(robotTimer);robotTimer=setTimeout(()=>askRobot(),4000)};
+function githubSettings(){const field=el('input',{type:'password',placeholder:'Clé GitHub',autocomplete:'off','aria-label':'Clé GitHub'}),state=el('p',{class:'mu'},robotTrouble?'Robot : '+robotTrouble+'.':githubKey()?'Clé enregistrée sur cet appareil.':'');field.value=githubKey();
+ const keep=btn('Enregistrer et tester',async()=>{const v=field.value.trim();try{v?localStorage.setItem('github',v):localStorage.removeItem('github');localStorage.removeItem('robot')}catch(e){state.textContent='Impossible d’enregistrer sur cet appareil.';return}
+  if(!v){state.textContent='Clé effacée.';return}state.textContent='Test en cours…';
+  try{const r=await fetch(ROBOT,{headers:{Authorization:'Bearer '+v}});if(!r.ok)throw Error(r.status===401?'clé refusée':'la clé ne voit pas le robot du dépôt poemes');
+   const n=await askRobot(true);state.textContent=n?`La clé fonctionne : ${n} auteur(s) envoyé(s) au robot.`:'La clé est enregistrée ; tous vos auteurs sont déjà copiés.'}catch(e){state.textContent='Échec : '+e.message+'.'}},'p');
+ return[el('h2',{},'Nouveaux auteurs automatiques'),el('p',{class:'mu'},'Avec cette clé, l’application demande au robot de copier les données PoeTree de chaque nouvel auteur. Son nom devient visible dans votre dépôt public.'),
+  el('p',{},el('a',{href:'https://github.com/settings/personal-access-tokens/new',target:'_blank',rel:'noopener'},'Créer la clé sur GitHub')),el('p',{class:'mu'},'Repository access : Only select repositories → poemes. Permissions → Add permissions → Actions : Read and write. Puis Generate token et collez-la ici.'),field,el('div',{class:'bar'},keep),state]}
+
 async function ptrText(t,l){const stanzas=await ptrGet(`t/${l}/${parseInt(t.slice(PTR.length))}.json`).catch(()=>{throw Error('texte PoeTree pas encore copié')});
  const root=el('div');stanzas.forEach(lines=>{const stanza=el('p');lines.forEach(x=>stanza.append(x,el('br')));root.append(stanza)});return root.innerHTML}
 /* la liste de PoeTree fait foi ; on garde la page Wikisource quand le titre correspond (listes, tableaux, audio),
@@ -224,7 +253,7 @@ async function everyPoem(a){const r=await Promise.allSettled(a.c.map(t=>contents
  knownPoems(a).forEach(x=>{if(!seen.has(x.t))seen.set(x.t,x)});
  [...seen.keys()].forEach(t=>{const kept=S.dup?.[a.l+':'+t];if(kept&&seen.has(kept))seen.delete(t)});
  const ws=[...seen.values()],have=new Set(seen.keys());let all=[...ws,...(await pdbExtra(a,ws)).filter(x=>!have.has(x.t))].filter(x=>!WHOLE(x.t)),tree=null;
- try{const t=await ptrAuthor(a);if(t){all=ptrMerge(a,all,t);tree=t.poems.length}}catch(e){tree='down'}
+ try{const t=await ptrAuthor(a);if(t){all=ptrMerge(a,all,t);tree=t.poems.length}else if(githubKey()&&PTR_LANGS.includes(a.l)&&a.w&&!(await ptrIndex())[a.l+':'+a.w]){tree='wait';robotSoon()}}catch(e){tree='down'}
  return{tree,poems:all,failed:a.c.filter((t,i)=>r[i].status==='rejected')}}
 
 function knownPoems(a){const mine=n=>n&&norm(n)===norm(a.n),out=new Map();
@@ -758,7 +787,7 @@ function poemList(items,{meta,placeholder,by}={}){items=items.filter(i=>!hidden(
  return root}
 async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes…');box.append(wait);
  const{poems:found,failed,tree}=await everyPoem(a);if(!live())return;wait.remove();
- if(tree)box.append(el('p',{class:'mu'},tree==='down'?'PoeTree injoignable : liste tirée de Wikisource seul.':`Liste établie avec PoeTree (${tree} poèmes, CC BY-SA ou BY-NC-SA) et Wikisource.`));
+ if(tree)box.append(el('p',{class:'mu'},tree==='down'?'PoeTree injoignable : liste tirée de Wikisource seul.':tree==='wait'?(robotTrouble?'Robot PoeTree : '+robotTrouble+'.':'Le robot copie les données PoeTree de cet auteur : revenez dans quelques minutes.'):`Liste établie avec PoeTree (${tree} poèmes, CC BY-SA ou BY-NC-SA) et Wikisource.`));
  const poems=found.sort((x,y)=>sortKey(x).localeCompare(sortKey(y),a.l,{numeric:true}));
  if(failed.length)box.append(el('p',{class:'mu'},'Recueils non chargés : '+failed.join(', ')));
  if(!poems.length){box.append(el('p',{},a.c.length?'Aucun poème trouvé. Ouvrez un recueil ou utilisez la recherche.':'Pas encore de poème ici. Les textes de sa page Wikisource sont dans « Par recueil » : ceux que vous ouvrez s’ajoutent ensuite ici.'));return}
@@ -1353,12 +1382,13 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 77'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
- el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 78'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.robotReady=robotSoon;robotSoon();
 /* les images déjà choisies et les portraits sont mis de côté, un par un, sans attendre qu'on rouvre leur page */
 async function keepPictures(){if(!navigator.serviceWorker?.controller||!self.caches||!navigator.onLine)return;navigator.storage?.persist?.().catch(()=>{});
  const c=await caches.open('poemes-img'),urls=[...Object.values(S.art||{}).filter(a=>a.img).map(a=>a.fixed?a.img:sized(a.img,960)),...S.authors.map(a=>a.info?.img).filter(Boolean)];

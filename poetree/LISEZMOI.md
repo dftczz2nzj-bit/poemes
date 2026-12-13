@@ -10,5 +10,5 @@ Licences, selon la langue :
 
 Seuls la mise en forme des fichiers et le choix des champs diffèrent de la source.
 
-Pour ajouter un auteur : une ligne dans `auteurs.json` (langue et nom exact de sa page Wikisource).
-Le robot se relance tout seul quand ce fichier change.
+L'application envoie elle-même les nouveaux auteurs au robot (réglage « Clé GitHub »).
+À la main : une ligne dans `auteurs.json` (langue et nom exact de sa page Wikisource).

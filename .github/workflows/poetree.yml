@@ -1,6 +1,11 @@
 name: PoeTree
 on:
   workflow_dispatch:
+    inputs:
+      auteurs:
+        description: 'Auteurs envoyés par l’application (JSON)'
+        required: false
+        default: '[]'
   push:
     branches: [main]
     paths: ['poetree/auteurs.json', 'outils/poetree.py', '.github/workflows/poetree.yml']
@@ -14,16 +19,14 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: python3 outils/poetree.py
-      - name: Enregistrer et republier
+        with:
+          ref: main
+      - name: Copier, enregistrer, republier
         env:
+          AUTEURS: ${{ inputs.auteurs }}
           GH_TOKEN: ${{ github.token }}
+          PUBLIER: '1'
         run: |
           git config user.name 'robot PoeTree'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add poetree
-          git diff --cached --quiet && exit 0
-          git commit -qm 'Copie des données PoeTree'
-          git pull -q --rebase
-          git push -q
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          python3 outils/poetree.py
