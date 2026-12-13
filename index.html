@@ -34,6 +34,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .chip{display:flex;align-items:center;gap:6px;border:0;background:none;padding:8px 10px;font-size:.8824rem}
 .source{display:flex;gap:2px;margin-right:auto;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:2px}
 .top{flex-wrap:wrap}.top:empty{display:none}.hasard{margin-left:auto}
+.portrait{display:block;width:9rem;height:11rem;object-fit:cover;object-position:top;border-radius:14px;border:1px solid var(--ln);margin:4px 0 10px}
 .titlebar{display:flex;gap:12px;align-items:flex-start}.titlebar h1{flex:1;min-width:0;overflow-wrap:break-word}
 .plus.back{background:var(--ac);color:#17131d;font-size:1.6rem;line-height:1}
 .back{width:44px;height:44px;flex:none;margin-top:10px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
@@ -298,6 +299,7 @@ function splitView(l,t,a,box){
  if(S.cutv?.[l+':'+t]!==CUTTER){const note=el('p',{class:'mu'},'Mise à jour du découpage…');box.append(el('h1',{},label(t)),note);
   return recut(l,t).then(()=>{if(S.cutv?.[l+':'+t]===CUTTER)draw();else throw 0}).catch(()=>{note.textContent='Découpage non mis à jour. Vérifiez la connexion.';box.append(btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()}))})}
  box.append(el('h1',{},label(t)),el('p',{class:'mu'},[a,'divisé en '+partsOf(l,t).length+' poèmes'].filter(Boolean).join(' · ')),
+ saveBar({l,n:a},t),
  poemList(partsOf(l,t).map(x=>({l,t:x,a,c:t})),{meta:()=>null}),
  el('div',{class:'bar'},btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()})))}
 
@@ -311,6 +313,13 @@ const PLEIADE={ant:'#2f6b3c',med:'#55307a',16:'#6e2b3c',17:'#94301f',18:'#21418a
 const birth=a=>a.info?.b??parseInt((a.info?.life||LIFE[a.n]||'').replace('né en ',''));
 function colour(a){if(!a)return'';const b=birth(a);if(!Number.isFinite(b))return'';const y=b+35;
  return PLEIADE[y<500?'ant':y<1500?'med':Math.min(20,Math.floor(y/100)+1)]}
+/* les trois listes, en icônes, pour un recueil entier */
+function saveBar(a,title){const item={l:a.l,t:title,a:a.n,c:title,book:true};return el('div',{class:'bar'},...Object.keys(S.lists).map(n=>{const on=inList(n,item),d=n==='À apprendre'?LEARN:ICONS[n];
+ const b=btn(d?'':(on?'✓ ':'+ ')+n,()=>{toggleList(n,item);draw()},[d?'ic':'',on?'p':''].join(' ').trim());
+ if(d){b.innerHTML=svg(d,on&&n!=='À apprendre');b.setAttribute('aria-label',n);b.setAttribute('aria-pressed',String(on));b.title=n}return b}))}
+/* un recueil gardé dans une liste se rouvre chez son auteur */
+const openBook=i=>{const a=byName(i.a);show(collection(a.l?view(a,i.l):{n:i.a,l:i.l,c:[]},i.t))};
+const poemsOnly=l=>l.filter(i=>!i.book);
 const byName=n=>S.authors.find(a=>a.n===n)||S.authors.find(a=>a.n.split(' ').pop()===n.split(' ').pop())||{n};
 const tint=a=>document.body.style.setProperty('--lv',colour(a)||'var(--bg)');
 function randomPoem(a){const b=btn('Un poème au hasard',async()=>{b.disabled=true;b.textContent='Tirage…';const from=stack.length,my=token;
@@ -348,7 +357,7 @@ function authorFlag(a){const b=birth(a),c=a.info?.country,old=c?.place==='Q2044'
 /* complète en arrière-plan le pays des auteurs pas encore renseignés */
 const tried=new Set();let enriching=false;
 async function enrich(){if(enriching)return;enriching=true;let changed=false;
- for(const a of[...S.authors]){if((a.info?.v===4&&a.info.country)||tried.has(a))continue;tried.add(a);
+ for(const a of[...S.authors]){if((a.info?.v===5&&a.info.country)||tried.has(a))continue;tried.add(a);
   try{if(!a.w){const t=await findAuthors(a.l,a.n),exact=t.find(x=>norm(x.replace(/^[^:]+:/,''))===norm(a.n))||SEEDPAGE[a.n];if(!exact)continue;await link(a,exact)}
    const i=await wikipedia(a);if(i){a.info=i;adopt(a);changed=true}}catch(e){}}
  enriching=false;const q=$.querySelector('input[type=search]');if(changed&&stack.length===1&&stack[0]===home&&!q?.value&&document.activeElement!==q)draw()}
@@ -412,13 +421,15 @@ function adopt(a){const sites=sitesOf(a),list=a.info?.native||[],l=sites[mainLan
 async function wikipedia(a){const j=await api(ws(a.l),{action:'query',prop:'pageprops',titles:a.w});
  const id=Object.values(j.query.pages)[0]?.pageprops?.wikibase_item;if(!id)return null;
  const e=(await api('https://www.wikidata.org/w/api.php',{action:'wbgetentities',ids:id,props:'claims|sitelinks'})).entities[id];
+ const file=e.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
  const n=k=>{const m=e.claims?.[k]?.[0]?.mainsnak?.datavalue?.value?.time?.match(/^([+-])0*(\d+)/);return m?(m[1]==='-'?-m[2]:+m[2]):null};
  const y=k=>{const v=n(k);return v===null?'':v<0?-v+' av. J.-C.':String(v)};
  const lang=e.sitelinks?.frwiki?'fr':'en',title=e.sitelinks?.[lang+'wiki']?.title,info={b:n('P569'),life:!y('P569')?'':y('P570')?`${y('P569')} – ${y('P570')}`:n('P569')<1900?`né en ${y('P569')}`:`${y('P569')} – `};
  if(title){const r=await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g,'_'))}`);
-  if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page}}
+  if(r.ok){const w=await r.json();info.text=w.extract;info.url=w.content_urls?.desktop?.page;info.img=w.thumbnail?.source}}
+ if(!info.img&&file)info.img='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)+'?width=330';
  const langsOf=k=>(e.claims?.[k]||[]).map(c=>QLANG[c.mainsnak?.datavalue?.value?.id]).filter(Boolean);
- info.v=4;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
+ info.v=5;info.native=['P6886','P1412','P103'].map(langsOf).find(l=>l.length)||[];
  info.country=await birthCountry(e).catch(()=>null);
  info.sites={};Object.entries(e.sitelinks||{}).forEach(([k,v])=>{const l=k.match(/^(\w+)wikisource$/)?.[1];if(LANGS[l])info.sites[l]=v.title});
  return info}
@@ -435,8 +446,9 @@ async function profile(a,box,live){
   if(exact)await link(a,exact);
   else{if(t.length)box.append(el('h2',{},'Quel auteur est-ce ?'),...pick(a,t,async w=>{await link(a,w);draw()}));
    else box.append(el('p',{class:'mu'},'Aucune page d’auteur trouvée sur ce Wikisource. Essayez le nom complet.'));return}}
- if(a.info?.v!==4||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
+ if(a.info?.v!==5||!a.info.country){const i=await wikipedia(a).catch(()=>null);if(i){a.info=i;adopt(a)}}
  if(!live())return;
+ if(a.info?.img){const img=el('img',{class:'portrait',src:a.info.img,alt:'Portrait de '+a.n});img.onerror=()=>img.remove();box.append(img)}
  if(a.info?.life)box.append(el('p',{class:'mu'},a.info.life));
  if(a.info?.text||a.info?.url)box.append(el('details',{},el('summary',{},'Biographie'),a.info.text?el('p',{},a.info.text):null,
   a.info.url?el('p',{},el('a',{href:a.info.url,target:'_blank',rel:'noopener'},'Lire sur Wikipédia')):null))}
@@ -520,7 +532,7 @@ function ignoreBtn(a,l,titles){const b=el('button',{class:'ignore',onclick:()=>{
   S.hidden??={};titles.forEach(t=>S.hidden[l+':'+t]={a,l,t});save();back()}});
  b.innerHTML=svg('<path d="M12 3.500a8.500 8.500 0 110 17 8.500 8.500 0 010-17zM6 6l12 12"/>')+'Ignorer';return b}
 const inList=(n,i)=>!!S.lists[n]?.some(x=>same(x,i));
-function toggleList(n,i){const has_=inList(n,i);S.lists[n]=has_?S.lists[n].filter(x=>!same(x,i)):[...(S.lists[n]||[]),{l:i.l,t:i.t,a:i.a,c:i.c}];save()}
+function toggleList(n,i){const has_=inList(n,i);S.lists[n]=has_?S.lists[n].filter(x=>!same(x,i)):[...(S.lists[n]||[]),{l:i.l,t:i.t,a:i.a,c:i.c,...(i.book?{book:true}:{})}];save()}
 function chooser(item,done){const sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Choisir les listes'}),veil=el('div',{class:'veil'},sheet);
  const close=()=>{veil.remove();done()};veil.onclick=e=>{if(e.target===veil)close()};
  const draw_=()=>sheet.replaceChildren(el('h2',{},short(item.t)),...Object.keys(S.lists).map(n=>btn((inList(n,item)?'✓ ':'+ ')+n,()=>{toggleList(n,item);draw_()},inList(n,item)?'row p':'row')),btn('Fermer',close,'row'));
@@ -559,7 +571,7 @@ function poemList(items,{meta,placeholder}={}){items=items.filter(i=>!hidden(i.l
   b.innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${ICONS[n]}</svg>`;return b};
  function line(i){const box_=el('div',{class:'prow'});
   const refresh=()=>{const y=S.dates?.[key(i)]||year(i.c)||year(i.t),tags=Object.keys(S.lists).filter(n=>inList(n,i)&&!ICONS[n]);
-   const main=el('button',{class:'main',onclick:()=>show(kindOf(i.l,i.t)==='book'?collection({n:i.a,l:i.l,c:[]},i.t):poem(i,shown))},el('span',{class:'t'},short(i.t)),el('small',{},[subtitle(i.t)||(meta?meta(i):null),y,...tags,hasAudio(i)?'♪ Audio':null].filter(Boolean).join(' · ')));
+   const main=el('button',{class:'main',onclick:()=>i.book||kindOf(i.l,i.t)==='book'?openBook(i):show(poem(i,shown))},el('span',{class:'t'},short(i.t)),el('small',{},[i.book?'Recueil':null,subtitle(i.t)||(meta?meta(i):null),y,...tags,hasAudio(i)?'♪ Audio':null].filter(Boolean).join(' · ')));
    box_.replaceChildren(main,...Object.keys(ICONS).filter(n=>S.lists[n]).map(n=>icon(n,i,refresh)))};
   refresh();longPress(box_,()=>chooser(i,fill));return box_}
  let shown=items;
@@ -587,7 +599,7 @@ const collection=(a,title)=>async(box,live)=>{if(partsOf(a.l,title))return split
  if(!p){const r=await search(a.l,`${title} ${a.n.split(' ').pop()}`);if(r[0])p=await page(a.l,r[0])}
  if(!live())return;wait.remove();if(!p){box.append(el('p',{},'Page introuvable. Utilisez la recherche.'));return}
  const {sub,other}=links(p),item=t=>({l:a.l,t,a:a.n,c:year(title)?title:p.title});
- box.append(el('h1',{},label(p.title)),el('div',{class:'bar'},btn('Lire cette page',()=>show(poem(item(p.title))),'p'),
+ box.append(el('h1',{},label(p.title)),saveBar(a,title),el('div',{class:'bar'},btn('Lire cette page',()=>show(poem(item(p.title))),'p'),
   a.tr?null:a.c.includes(title)?btn('Retirer des recueils',()=>{a.c=a.c.filter(x=>x!==title);save();draw()}):btn('Ajouter aux recueils',()=>{a.c.push(p.title);save();draw()})));
  if(sub.length)box.append(poemList(sub.map(item)));
  if(other.length){box.append(el('h2',{},sub.length?'Autres liens':'Poèmes et liens'));other.filter(t=>!hidden(a.l,t)).forEach(t=>box.append(row(short(t),null,()=>show(collection(a,t)))))}
@@ -599,7 +611,7 @@ async function fetchDate(item){if(isPdb(item.t))return'';if(isPart(item.t))item=
  try{const p=await page(item.l,item.t);if(!p)return;S.dates[k]=wsYear(p.doc)||'';save();return S.dates[k]}catch(e){}}
 const same=(x,y)=>x.l===y.l&&x.t===y.t, key=i=>i.l+':'+i.t;
 /* poème précédent ou suivant : glisser le doigt, ou les boutons */
-function turner(box,text,item,seq,live){const bar=el('div',{class:'bar turn'});text.after(bar);
+function turner(box,text,item,seq,live){seq=seq&&poemsOnly(seq);const bar=el('div',{class:'bar turn'});text.after(bar);
  const ready=list=>{const i=list.findIndex(x=>same(x,item));if(i<0||list.length<2||!live())return;
   const go=d=>{const next=list[i+d];if(!next)return;const f=poem(next,list);f.again=stack[stack.length-1].again;stack[stack.length-1]=f;draw()};
   bar.replaceChildren(el('button',{onclick:()=>go(-1),...(i?{}:{disabled:''})},'‹ Précédent'),el('span',{class:'mu'},`${i+1} / ${list.length}`),el('button',{onclick:()=>go(1),...(i<list.length-1?{}:{disabled:''})},'Suivant ›'));
@@ -716,11 +728,11 @@ const listen=async(box,live)=>{box.append(el('h1',{},'Écouter'));
    ...tracks.map((t,i)=>{const b=row(t.name,t.sub,()=>start(i));b.classList.add('track');b.dataset.src=t.src;if(queue[at]?.src===t.src)b.classList.add('p');return b}))};
  pickS.onchange=load_;if(source)load_()};
 const lists=box=>{box.append(el('h1',{},'Mes listes'));
- const every=Object.values(S.lists).flat();if(every.length){const u=[...new Map(every.map(i=>[key(i),i])).values()];box.append(el('div',{class:'bar'},btn('Un poème au hasard',()=>lucky(()=>poem(fresh(u,key))),'p')))}
- Object.entries(S.lists).forEach(([n,l])=>box.append(row(n,l.length+' poème(s)',()=>show(oneList(n)))));
+ const every=Object.values(S.lists).flat();if(every.length){const u=[...new Map(every.map(i=>[key(i),i])).values()];box.append(el('div',{class:'bar'},btn('Un poème au hasard',()=>lucky(()=>poemsOnly(u).length?poem(fresh(poemsOnly(u),key)):null),'p')))}
+ Object.entries(S.lists).forEach(([n,l])=>box.append(row(n,poemsOnly(l).length+' poème(s)'+(l.length>poemsOnly(l).length?` · ${l.length-poemsOnly(l).length} recueil(s)`:''),()=>show(oneList(n)))));
  box.append(btn('+ Nouvelle liste',()=>{const n=prompt('Nom de la liste')?.trim();if(n&&!S.lists[n]){S.lists[n]=[];save();draw()}},'p'))};
 const oneList=n=>box=>{if(!S.lists[n]){box.append(el('p',{},'Liste supprimée.'));return}box.append(el('h1',{},n));
- if(S.lists[n].length)box.append(el('div',{class:'bar'},btn('Un poème au hasard de cette liste',()=>lucky(()=>S.lists[n]?.length?poem(fresh(S.lists[n],key)):null),'p')));
+ if(poemsOnly(S.lists[n]).length)box.append(el('div',{class:'bar'},btn('Un poème au hasard de cette liste',()=>lucky(()=>poemsOnly(S.lists[n]||[]).length?poem(fresh(poemsOnly(S.lists[n]),key)):null),'p')));
  if(S.lists[n].length)box.append(poemList(S.lists[n],{meta:i=>i.a}));else box.append(el('p',{class:'mu'},'Cette liste est vide.'));
  box.append(el('div',{class:'bar'},btn('Supprimer la liste',()=>{if(confirm('Supprimer « '+n+' » ?')){delete S.lists[n];save();back()}})))};
 /* un ordre qui change chaque jour, mais reste le même quand on revient sur l'écran */
@@ -735,7 +747,7 @@ const explore=(box,live)=>{box.append(el('h1',{},'Explorer'));
    const f=poem(i);f.again=()=>go(true);if(replace){stack[stack.length-1]=f;draw()}else show(f)};
   await go(false)},'p');
  box.append(el('div',{class:'bar'},draw1));
- const day=today(),saved=Object.values(S.lists).flat().filter(i=>!hidden(i.l,i.t));
+ const day=today(),saved=poemsOnly(Object.values(S.lists).flat()).filter(i=>!hidden(i.l,i.t));
  const card=(title,i)=>box.append(el('h2',{},title),row(short(i.t),i.a||null,()=>show(poem(i))));
  if(saved.length)card('Poème du jour',saved[day%saved.length]);
  else box.append(el('h2',{},'Poème du jour'),el('p',{class:'mu'},'Ajoutez des poèmes à vos listes : l’un d’eux sera proposé chaque jour.'));
@@ -797,7 +809,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 44'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 45'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
