@@ -47,8 +47,7 @@ button.p{background:var(--ac);color:#17131d;border-color:var(--ac);font-weight:6
 .hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.25),transparent 30%,transparent 45%,var(--page) 100%)}
 .hero .back{position:absolute;z-index:2;left:18px;top:calc(env(safe-area-inset-top) + 10px);margin:0;background:rgba(0,0,0,.5);color:#fff;border-color:transparent}
 .hero.art{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}.hero.art img{pointer-events:none}
-.hero.open{height:auto;margin-bottom:0;background:none;padding-top:env(safe-area-inset-top);min-height:64px}.hero.open img{height:auto;max-height:75vh;object-fit:contain}.hero.open::after{display:none}
-.cap{margin:8px 0 16px}
+.hero.open{height:auto;margin-bottom:14px;background:none;padding-top:env(safe-area-inset-top);min-height:64px}.hero.open img{height:auto;max-height:75vh;object-fit:contain}.hero.open::after{display:none}
 .sub{display:block;font-style:italic;font-weight:400;line-height:1.35}h1 .sub{font-size:.58em;margin-top:6px}.t .sub{font-size:.85em;opacity:.8}
 .hero~.titlebar{position:relative}.hero~.titlebar h1{margin-top:0}
 .by{margin-top:-6px}.lnk{display:inline;border:0;background:none;padding:6px 0;border-radius:0;color:var(--ac);font:inherit;text-align:left}
@@ -988,16 +987,13 @@ async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};if
  if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : toucher pour le voir en entier, appui long pour en changer');
  h.dataset.k=k;h.classList.add('art');h.fail=offer;
  /* un toucher : le tableau entier ; un appui long : les autres choix */
- h.onclick=e=>{if(e.target.closest('.back')||!h.painting)return;h.classList.toggle('open');caption(h)};
+ h.onclick=e=>{if(e.target.closest('.back')||!h.painting)return;h.classList.toggle('open')};
  longPress(h,()=>gallery(box,item,text,era,live));
  try{chosen=await choose(item,text,era)}catch(e){chosen=null}
  if(!live())return;if(!chosen||chosen.none)return offer();
  if(h.painting!==chosen)showPainting(h,chosen)}
-function showPainting(h,c){h.painting=c;picture(h,c.fixed?c.img:sized(c.img,960),c.title+', '+c.painter,h.fail);caption(h)}
+function showPainting(h,c){h.painting=c;picture(h,c.fixed?c.img:sized(c.img,960),c.title+', '+c.painter,h.fail)}
 function repaint(k,c){const h=document.querySelector('.hero.art');if(h&&h.dataset.k===k)showPainting(h,c)}
-function caption(h){if(h.nextElementSibling?.classList.contains('cap'))h.nextElementSibling.remove();const c=h.painting;
- if(!c||!h.classList.contains('open')||!c.why)return;
- h.after(el('p',{class:'mu cap'},c.why))}
 function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Tableau'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
  veil.onclick=e=>e.target===veil&&close();document.body.append(veil);
  const apply=c=>{S.art[k]={...c,manual:true};save();close();if(live())draw()};
@@ -1184,7 +1180,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 60'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 61'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
