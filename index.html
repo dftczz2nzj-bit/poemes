@@ -72,7 +72,7 @@ body.playing{padding-bottom:calc(env(safe-area-inset-bottom) + 160px)}.row.p sma
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(17,16,15,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
 nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
 .poem{font:1.1765rem/1.75 var(--serif);overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
-.v{display:block}.gap{display:block;height:.875em}.prose{text-align:justify;-webkit-hyphens:auto;hyphens:auto}
+.v{display:block}.gap{display:block;height:.875em}.epigraphe{font-style:italic;font-size:.88em}.prose{text-align:justify;-webkit-hyphens:auto;hyphens:auto}
 .poem .titre{display:block;text-align:center;font-weight:400;font-variant-caps:small-caps;text-transform:lowercase;letter-spacing:0}.poem .titre *{font-weight:inherit}.poem .titre::first-letter{text-transform:uppercase}.poem .titre.num{text-transform:none;font-variant-caps:normal}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
@@ -693,6 +693,13 @@ function stanzas(root){const gap=()=>el('span',{class:'gap'});
  if(last)drop.push(last);drop.forEach(n=>n.remove())}
 /* prose justifiée ; numéro de section ou ligne tout en capitales : un titre */
 function dress(root){const units='.v,p,div,h3,h4,dd,li,center';
+ /* les retraits de Wikisource sont pensés pour un grand écran : on les borne, sans les supprimer */
+ root.querySelectorAll('[style]').forEach(e=>['marginLeft','paddingLeft','textIndent'].forEach(k=>{const v=e.style[k];
+  if(!v||v==='auto'||parseFloat(v)<=0)return;let inner=false;
+  for(let a=e.parentElement;a&&a!==root;a=a.parentElement)if(a.style.marginLeft||a.style.paddingLeft)inner=true;
+  /* un très grand retrait signale une épigraphe ou une dédicace */
+  if(k!=='textIndent'&&!inner&&parseFloat(getComputedStyle(e)[k])>root.clientWidth*.18)e.classList.add('epigraphe');
+  e.style[k]=`min(${v}, ${inner?'1.5em':'18%'})`}));
  root.querySelectorAll(units).forEach(e=>{if(e.querySelector(units))return;const t=e.textContent.trim();
   if(/^[IVXL]+\.?$/.test(t))e.classList.add('titre','num');
   else if(t.length<=80&&(t.match(/\p{Lu}/gu)||[]).length>=4&&!/\p{Ll}/u.test(t))e.classList.add('titre');
@@ -1214,7 +1221,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 64'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 65'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
