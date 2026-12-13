@@ -111,7 +111,7 @@ function links(p){const seen=new Set(),sub=[],other=[];
   if(/^(Auteur|Author|Fichier|File|Page|Livre|Index|Catégorie|Category|Portail|Portal|Wikisource|Aide|Help|Modèle|Template|Spécial|Special|Discussion|Talk|Autor|Autore|Seite|Datei|Kategorie|Hilfe|Pagina|Página|Scriptor|Liber|Vicifons|Categoria|Categoría|Archivo|Aiuto|Ayuda|Indice|s):/i.test(t)||seen.has(t)||t===p.title)return;
   seen.add(t);(t.startsWith(p.title+'/')?sub:other).push(t)});
  return{sub,other}}
-const short=t=>t.split('/').pop().replace(/^¶/,'');
+const short=t=>{const x=t.split('/').pop();return x[0]==='¶'?x.slice(1).split(' · ')[0]:x};
 const OK=new Set('P DIV SPAN BR I EM B STRONG SUP SUB H2 H3 H4 UL OL LI DL DT DD TABLE TBODY TR TD BLOCKQUOTE HR SMALL BIG CENTER POEM'.split(' '));
 function clean(n){const out=document.createDocumentFragment();n.childNodes.forEach(c=>{
  if(c.nodeType===3){out.append(c.textContent);return}
@@ -250,13 +250,38 @@ function blocksOf(root){const out=[],walk=e=>[...e.childNodes].forEach(c=>{if(c.
 function isHeading(n){const t=n.textContent.trim();if(!t||t.length>90)return false;if(/^([IVXLC]+|\d+)\.?$/.test(t))return true;
  if((t.match(/\p{L}/gu)||[]).length>2&&t===t.toUpperCase())return true;
  return n.nodeType===1&&(/^H[2-4]$/.test(n.tagName)||((n.tagName==='CENTER'||n.style.textAlign==='center')&&!n.querySelector('br')&&!/[,;]$/.test(t)))}
-function sections(html){const root=el('div');root.innerHTML=html;const out=[];let cur={head:[],body:[]};
- blocksOf(root).forEach(n=>{if(isHeading(n)){if(cur.body.some(x=>x.textContent.trim())){out.push(cur);cur={head:[],body:[]}}cur.head.push(n)}else cur.body.push(n)});
- if(cur.body.some(x=>x.textContent.trim()))out.push(cur);
- const seen={};return out.map(x=>{let name=x.head.map(h=>[...h.childNodes].map(c=>c.textContent).join(' ').replace(/\s+/g,' ').trim()).join(' · ').replace(/\//g,'∕')||'Début';
-  if(name===name.toUpperCase()&&!/^[IVXLC\d .·]+$/.test(name))name=name[0]+name.slice(1).toLowerCase();
+/* un intertitre de forme fixe : « SONNET VII. », « Ballade i. », parfois suivi de son argument */
+const FORM=/^(sonnet|ballade|canzone|sextine|madrigal|chanson|ode|élégie|stances|chant|fable|épigramme|rondeau|hymne|psaume|song|canto|elegy)\s+([ivxlc]+|\d+)(?![\p{L}\d])\s*\.?\s*/iu;
+const flat=n=>{const c=n.cloneNode(true);c.querySelectorAll?.('br').forEach(b=>b.replaceWith('\n'));return c.textContent.trim()};
+const oneLine=t=>t.replace(/\s+/g,' ').trim();
+const clip=t=>t.length>90?t.slice(0,88).replace(/\s+\S*$/,'')+'…':t;
+const capital=t=>t[0].toUpperCase()+t.slice(1).toLowerCase();
+function sections(html){const root=el('div');root.innerHTML=html;const blocks=blocksOf(root);
+ const form=n=>{const t=oneLine(flat(n));return t.length<200&&FORM.test(t)};
+ /* avec au moins trois formes numérotées, on ne coupe qu'à elles : les arguments centrés ne sont pas des poèmes */
+ const byForm=blocks.filter(form).length>=3,starts=byForm?form:isHeading;
+ const out=[];let cur={head:[],body:[]};const full=()=>cur.body.some(x=>x.textContent.trim());
+ blocks.forEach(n=>{if(starts(n)){if(full()){out.push(cur);cur={head:[],body:[]}}else if(byForm&&cur.head.length){cur.body.forEach(x=>cur.head.push(x));cur.body=[];cur.head=[]}cur.head.push(n)}else cur.body.push(n)});
+ if(full())out.push(cur);
+ /* un simple « Première partie » en tête n'est pas un poème */
+ if(byForm&&out[0]&&!out[0].head.length&&out[0].body.every(x=>!x.textContent.trim()||isHeading(x)))out.shift();
+ const seen={};return out.map(x=>{let name,sub='';const head=oneLine(x.head.map(flat).join(' · ')),m=byForm&&head.match(FORM);
+  if(m){name=capital(m[1])+' '+m[2].toUpperCase();
+   /* sous-titre : l'argument s'il y en a un, sinon le premier vers */
+   sub=head.slice(m[0].length).replace(/^[·—–\- ]+/,'')||oneLine(x.body.map(flat).join('\n').trim().split('\n')[0]||'')}
+  else{name=head||'Début';if(name===name.toUpperCase()&&!/^[IVXLC\d .·]+$/.test(name))name=capital(name)}
+  name=name.replace(/\//g,'∕');sub=clip(sub.replace(/\//g,'∕').replace(/ · /g,' '));
   if(seen[name])name+=` (${++seen[name]})`;else seen[name]=1;
-  const box=el('div');[...x.head,...x.body].forEach(n=>box.append(n.cloneNode(true)));return{name,html:box.innerHTML}})}
+  const box=el('div');[...x.head,...x.body].forEach(n=>box.append(n.cloneNode(true)));return{name:sub?name+' · '+sub:name,html:box.innerHTML}})}
+/* retrouve une partie même si son nom a changé depuis le découpage */
+const stem=t=>norm(t.split(' · ')[0]);
+const findPart=(parts,name)=>parts.find(x=>x.name===name)||parts.find(x=>stem(x.name)===stem(name));
+const subtitle=t=>isPart(t)?t.split(CUT)[1].split(' · ').slice(1).join(' · '):'';
+const CUTTER=2;
+async function recut(l,t){const k=l+':'+t,old=partsOf(l,t),parts=sections(await textOf(l,t));if(parts.length<2)return;
+ const next=parts.map(x=>t+CUT+x.name),renamed=new Map(old.map(o=>[o,t+CUT+(findPart(parts,o.slice((t+CUT).length))?.name??o.slice((t+CUT).length))]));
+ Object.values(S.lists).flat().forEach(i=>{if(i.l===l&&renamed.has(i.t))i.t=renamed.get(i.t)});
+ S.split[k]=next;(S.cutv??={})[k]=CUTTER;index.clear();save()}
 async function textOf(l,t){let html=await db('txt','readonly',s=>s.get(l+':'+t)).catch(()=>null);
  if(!html||FICHE.test(html)){const p=await page(l,t);if(!p)throw Error('page introuvable');const div=el('div');div.append(clean(p.doc.body));html=div.innerHTML;db('txt','readwrite',s=>s.put(html,l+':'+t)).catch(()=>{})}return html}
 function splitBar(item){const b=el('button',{class:'ignore',onclick:async()=>{b.disabled=true;
@@ -264,12 +289,15 @@ function splitBar(item){const b=el('button',{class:'ignore',onclick:async()=>{b.
    if(parts.length<2){alert('Aucun intertitre trouvé : je ne sais pas où découper ce texte.');return}
    const list=parts.slice(0,8).map(x=>'• '+x.name).join('\n')+(parts.length>8?'\n…':'');
    if(!confirm(`Diviser en ${parts.length} poèmes ?\n${list}`))return;
-   (S.split??={})[key(item)]=parts.map(x=>item.t+CUT+x.name);
+   (S.split??={})[key(item)]=parts.map(x=>item.t+CUT+x.name);(S.cutv??={})[key(item)]=CUTTER;
    const a=byName(item.a),v=a.l?view(a,item.l):null;if(v&&!v.c.includes(item.t))v.c.push(item.t);
    if(S.kind)delete S.kind[key(item)];index.clear();save();draw()}
   catch(e){alert('Découpage impossible. Vérifiez la connexion.')}finally{b.disabled=false}}});
  b.innerHTML=svg('<path d="M4 6h16M4 18h16M4 12h3M10.500 12h3M17 12h3"/>')+'Diviser en poèmes';return b}
-function splitView(l,t,a,box){box.append(el('h1',{},label(t)),el('p',{class:'mu'},[a,'divisé en '+partsOf(l,t).length+' poèmes'].filter(Boolean).join(' · ')),
+function splitView(l,t,a,box){
+ if(S.cutv?.[l+':'+t]!==CUTTER){const note=el('p',{class:'mu'},'Mise à jour du découpage…');box.append(el('h1',{},label(t)),note);
+  return recut(l,t).then(()=>{if(S.cutv?.[l+':'+t]===CUTTER)draw();else throw 0}).catch(()=>{note.textContent='Découpage non mis à jour. Vérifiez la connexion.';box.append(btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()}))})}
+ box.append(el('h1',{},label(t)),el('p',{class:'mu'},[a,'divisé en '+partsOf(l,t).length+' poèmes'].filter(Boolean).join(' · ')),
  poemList(partsOf(l,t).map(x=>({l,t:x,a,c:t})),{meta:()=>null}),
  el('div',{class:'bar'},btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()})))}
 
@@ -531,11 +559,11 @@ function poemList(items,{meta,placeholder}={}){items=items.filter(i=>!hidden(i.l
   b.innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${ICONS[n]}</svg>`;return b};
  function line(i){const box_=el('div',{class:'prow'});
   const refresh=()=>{const y=S.dates?.[key(i)]||year(i.c)||year(i.t),tags=Object.keys(S.lists).filter(n=>inList(n,i)&&!ICONS[n]);
-   const main=el('button',{class:'main',onclick:()=>show(kindOf(i.l,i.t)==='book'?collection({n:i.a,l:i.l,c:[]},i.t):poem(i,shown))},el('span',{class:'t'},short(i.t)),el('small',{},[meta?meta(i):null,y,...tags,hasAudio(i)?'♪ Audio':null].filter(Boolean).join(' · ')));
+   const main=el('button',{class:'main',onclick:()=>show(kindOf(i.l,i.t)==='book'?collection({n:i.a,l:i.l,c:[]},i.t):poem(i,shown))},el('span',{class:'t'},short(i.t)),el('small',{},[subtitle(i.t)||(meta?meta(i):null),y,...tags,hasAudio(i)?'♪ Audio':null].filter(Boolean).join(' · ')));
    box_.replaceChildren(main,...Object.keys(ICONS).filter(n=>S.lists[n]).map(n=>icon(n,i,refresh)))};
   refresh();longPress(box_,()=>chooser(i,fill));return box_}
  let shown=items;
- function fill(){const found=shown=items.filter(i=>norm(short(i.t)).includes(norm(q.value))&&(mode==='all'||(mode==='list'?Object.keys(S.lists).some(n=>inList(n,i)):hasAudio(i))));
+ function fill(){const found=shown=items.filter(i=>norm(short(i.t)+' '+subtitle(i.t)).includes(norm(q.value))&&(mode==='all'||(mode==='list'?Object.keys(S.lists).some(n=>inList(n,i)):hasAudio(i))));
   list.replaceChildren(...found.map(line));if(!found.length)list.append(el('p',{class:'mu'},'Aucun poème avec ce filtre.'))}
  [['all','Tous'],['list','Dans une liste'],['audio','Avec audio']].forEach(([v,t])=>filters.append(el('button',{class:v===mode?'p':'',onclick:e=>{mode=v;[...filters.children].forEach(b=>b.classList.toggle('p',b===e.currentTarget));fill()}},t)));
  q.oninput=fill;fill();root.append(q,filters,el('p',{class:'mu'},'Appui long sur un poème : choisir la liste.'),status,list);
@@ -582,7 +610,7 @@ function turner(box,text,item,seq,live){const bar=el('div',{class:'bar turn'});t
 const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,item.t))return splitView(item.l,item.t,item.a,box);
  const wait=el('p',{},'Chargement…');box.append(wait);
  let html=await db('txt','readonly',s=>s.get(key(item))).catch(()=>null);
- if(!html&&isPart(item.t)){const part=sections(await textOf(item.l,baseOf(item.t))).find(x=>item.t===baseOf(item.t)+CUT+x.name);if(!part)throw Error('passage introuvable');html=part.html}
+ if(!html&&isPart(item.t)){const part=findPart(sections(await textOf(item.l,baseOf(item.t))),item.t.slice((baseOf(item.t)+CUT).length));if(!part)throw Error('passage introuvable');html=part.html}
  if(!html&&isPdb(item.t)){html=await pdbText(item.t);db('txt','readwrite',s=>s.put(html,key(item))).catch(()=>{})}
  if(!html||FICHE.test(html)){const p=await page(item.l,item.t);if(!p)throw Error('page introuvable');(S.dates??={})[key(item)]=wsYear(p.doc)||'';save();const d=el('div');d.append(clean(p.doc.body));html=d.innerHTML;db('txt','readwrite',s=>s.put(html,key(item))).catch(()=>{})}
  const wsDate=await fetchDate(item);
@@ -769,7 +797,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 43'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 44'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
