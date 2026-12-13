@@ -71,7 +71,7 @@ body.playing{padding-bottom:calc(env(safe-area-inset-bottom) + 160px)}.row.p sma
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(17,16,15,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
 nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;padding:8px 2px}nav button.on{color:var(--ac);font-weight:600}
 .poem{font:1.1765rem/1.75 var(--serif);overflow-wrap:break-word;margin-top:22px}.poem a{color:inherit;text-decoration:none}
-.v{display:block}.v.long{text-align-last:right}
+.v{display:block}.gap{display:block;height:.875em}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
 /* après les raccourcis « font », qui remettraient les ligatures à zéro */
@@ -663,6 +663,16 @@ function layLines(root){const kids=[...root.childNodes],isBlock=c=>c.nodeType===
   const parts=pieces(holder);parts.forEach((part,i)=>{const v=el('span',{class:'v'});v.append(...part);
    if(v.textContent.trim())out.push(v);else if(i<parts.length-1)out.push(el('br'))})};
  kids.forEach(c=>{if(isBlock(c)){flush();layLines(c);out.push(c)}else run.push(c)});flush();root.replaceChildren(...out)}
+/* sauts de strophe d'une demi-ligne ; aucun vide au début ni à la fin du poème */
+function stanzas(root){const gap=()=>el('span',{class:'gap'});
+ root.querySelectorAll('br').forEach(b=>{if(!b.closest('.v'))b.replaceWith(gap())});
+ [...root.querySelectorAll('p,div,dd,dl,li')].reverse().forEach(e=>{if(!e.textContent.trim()&&!e.querySelector('img,table'))e.replaceWith(gap())});
+ root.querySelectorAll('p,dl').forEach(e=>e.before(gap()));
+ const walk=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT),drop=[];let started=false,last=null;
+ for(let n;n=walk.nextNode();){
+  if(n.nodeType===3){if(n.textContent.trim()){started=true;last=null}}
+  else if(n.className==='gap'){if(!started||last)drop.push(n);else last=n}}
+ if(last)drop.push(last);drop.forEach(n=>n.remove())}
 function hang(){document.querySelectorAll('.poem .v').forEach(v=>{v.classList.remove('long');
  const rows=Math.round(v.offsetHeight/parseFloat(getComputedStyle(v).lineHeight));
  if(rows>1&&v.textContent.trim().length<=160)v.classList.add('long')})}
@@ -706,7 +716,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  chips.classList.add('line');
  stripTitle(text,[item.t,item.c]);
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
- box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);layLines(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
+ box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);layLines(text);stanzas(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
  if(live())box.append(tools(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))])));
  if(live())discover(box,item,text.textContent,live)};
@@ -1180,7 +1190,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 61'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 62'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
