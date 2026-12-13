@@ -693,7 +693,56 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
  box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);layLines(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
- if(live())box.append(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))]))};
+ if(live())box.append(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))]));
+ if(live())discover(box,item,text.textContent,live)};
+/* ---- à découvrir : Gemini suggère, Wikisource confirme avant qu'on affiche ---- */
+const askList=async prompt=>{let j=JSON.parse((await gemini(prompt)).replace(/^```(json)?|```$/g,'').trim());return Array.isArray(j)?j:j.works||j.poems||j.poets||[]};
+const WS_LANGS=['fr','en','de','it','es','pt','la'];
+async function onWikisource(c){const l=WS_LANGS.includes(c.language)?c.language:'fr',last=lastName(c.author||''),want=norm(c.title||'');if(!last||!want)return null;
+ const q=c.title.replace(/["«»]/g,' ').trim(),same_=t=>norm(short(t).replace(/ \([^)]*\)$/,''))===want;
+ let found=(await search(l,`"${q}" ${last}`)).filter(same_);if(!found.length)found=(await search(l,`intitle:"${q}"`)).filter(same_);
+ for(const t of found.slice(0,3)){const p=await page(l,t);
+  if(p&&has(p.doc.body.innerHTML.replace(/<[^>]*>/g,' '),last)&&(p.doc.querySelector('.poem')||p.doc.querySelectorAll('br').length>3))return{l,t:p.title,a:c.author}}
+ return null}
+const similarTried=new Set();
+async function similar(item,text){const k=key(item);if(S.next?.[k])return S.next[k];if(similarTried.has(k))return null;similarTried.add(k);
+ const list=await askList(`Un lecteur vient de finir ce poème. Propose 5 autres poèmes qui lui répondent par le thème, le ton ou les images, la meilleure proposition d'abord, plutôt d'autres poètes. Uniquement des poèmes réels, dans le domaine public et très probablement présents sur Wikisource, en français ou dans leur langue d'origine.
+Réponds par un tableau JSON d'objets : author (nom complet), title (titre exact tel qu'il figure sur Wikisource, dans la langue du poème), language (fr, en, de, it, es, pt ou la), reason (une phrase courte en français qui dit le lien).
+Poète : ${item.a||'inconnu'}
+Titre : ${short(item.t)}
+Poème :
+${text.slice(0,2500)}`);
+ for(const c of list.slice(0,5)){const hit=await onWikisource(c).catch(()=>null);
+  if(hit&&norm(short(hit.t))!==norm(short(item.t))&&!hidden(hit.l,hit.t)){(S.next??={})[k]={...hit,why:c.reason||''};save();return S.next[k]}}
+ return null}
+/* la demande ne part que lorsqu'on approche de la fin du poème */
+function discover(box,item,text,live){if(!S.next?.[key(item)]&&!geminiKey())return;
+ const zone=el('div',{class:'discover'},el('h2',{},'À découvrir'));box.append(zone);
+ const load=async()=>{const wait=el('p',{class:'mu'},'Recherche d’un poème voisin…');if(!S.next?.[key(item)])zone.append(wait);
+  let n=null;try{n=await similar(item,text)}catch(e){similarTried.delete(key(item))}
+  wait.remove();if(!live())return;if(!n)return zone.remove();
+  zone.append(row(short(n.t),n.a,()=>show(poem({l:n.l,t:n.t,a:n.a}))),el('p',{class:'mu'},n.why))};
+ if(!self.IntersectionObserver)return load();
+ const seen=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){seen.disconnect();load()}},{rootMargin:'300px'});seen.observe(zone)}
+/* un poète par jour, choisi d'après vos auteurs et vos favoris */
+let discovering=null;
+function poetOfTheDay(){const day=today();if(S.disc?.day===day)return Promise.resolve(S.disc);
+ return discovering??=(async()=>{const liked=poemsOnly(Object.values(S.lists).flat()).slice(-20).map(i=>`${short(i.t)} (${i.a||'?'})`).join(' ; ');
+  const list=await askList(`Propose à un lecteur de poésie 6 poètes à découvrir, qu'il ne connaît probablement pas encore mais proches de ses goûts. Varie les époques et les langues. Poètes réels, dans le domaine public, présents sur Wikisource.
+Ses auteurs (à exclure) : ${S.authors.map(a=>a.n).join(', ')}
+Des poèmes qu'il a gardés : ${liked||'aucun'}
+Déjà proposés (à exclure) : ${(S.discSeen||[]).join(', ')||'aucun'}
+Réponds par un tableau JSON d'objets : name (nom complet), language (fr, en, de, it, es, pt ou la), reason (une ou deux phrases courtes en français : pourquoi il devrait plaire).`);
+  for(const c of list){if(!c.name||mine(c.name))continue;const l=WS_LANGS.includes(c.language)?c.language:'fr';
+   for(const x of[...new Set(['fr',l])]){const w=(await findAuthors(x,c.name).catch(()=>[])).find(t=>has(t,lastName(c.name)));
+    if(w){S.disc={day,n:c.name,l:x,w,why:c.reason||''};S.discSeen=[...(S.discSeen||[]),c.name].slice(-60);save();return S.disc}}}
+  return null})().finally(()=>discovering=null)}
+async function discoverPoet(box,live){if(!geminiKey())return;
+ const body=el('div',{},el('p',{class:'mu'},'Recherche…'));box.append(el('h2',{},'Un auteur à découvrir'),body);
+ let d=null,why='';try{d=await poetOfTheDay()}catch(e){why=e.message}
+ if(!live())return;
+ if(!d)return body.replaceChildren(el('p',{class:'mu'},why?'Gemini : '+why+'.':'Pas de proposition aujourd’hui.'),btn('Réessayer',()=>{box.replaceChildren();discoverPoet(box,live)}));
+ body.replaceChildren(suggestion(d.n,d.why,[d.l],d.w))}
 function wrap(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),all=[];while(w.nextNode())all.push(w.currentNode);
  all.forEach(n=>{if(!/\p{L}/u.test(n.textContent))return;const f=document.createDocumentFragment();
   n.textContent.split(/(\p{L}+)/u).forEach((s,i)=>f.append(i%2?el('span',{class:'w'},s):s));n.replaceWith(f)})}
@@ -1018,7 +1067,7 @@ const explore=(box,live)=>{box.append(el('h1',{},'Explorer'));
  if(saved.length)card('Poème du jour',saved[day%saved.length]);
  else box.append(el('h2',{},'Poème du jour'),el('p',{class:'mu'},'Ajoutez des poèmes à vos listes : l’un d’eux sera proposé chaque jour.'));
  if(S.last&&!hidden(S.last.l,S.last.t))card('Reprendre',S.last);
- const born=el('div'),near=el('div');box.append(born,near);
+ const fresh_=el('div'),born=el('div'),near=el('div');box.append(fresh_,born,near);discoverPoet(fresh_,live);
  const annual=anniversaries(),x=annual[day%annual.length];
  if(x)box.append(el('h2',{},'Cette année'),row(x.title,x.sub,x.go));
  onThisDay(born,live);nearby(near,live)};
@@ -1077,11 +1126,11 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
  const keep=btn('Enregistrer et tester',async()=>{const v=field.value.trim();try{v?localStorage.setItem('gemini',v):localStorage.removeItem('gemini')}catch(e){state.textContent='Impossible d’enregistrer sur cet appareil.';return}
   geminiFound.clear();geminiTrouble='';if(!v){state.textContent='Clé effacée.';return}state.textContent='Test en cours…';
   try{await gemini('Réponds avec ce JSON : {"ok":true}');state.textContent='La clé fonctionne.';prepare_()}catch(e){state.textContent='Échec : '+e.message+'.'}},'p');
- return[el('h2',{},'Tableaux avec Gemini'),el('p',{class:'mu'},'Facultatif. Gemini lit le poème et propose un tableau. Le texte est envoyé à Google, qui peut le réutiliser avec l’offre gratuite.'),
+ return[el('h2',{},'Tableaux avec Gemini'),el('p',{class:'mu'},'Facultatif. Gemini propose des tableaux, des poèmes voisins et un auteur à découvrir. Le texte du poème, les noms de vos auteurs et des titres de vos listes sont envoyés à Google, qui peut les réutiliser avec l’offre gratuite.'),
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 53'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 54'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
