@@ -736,45 +736,81 @@ async function subjects(item,text){const m=lex(item.l),score=new Map(),hit=(w,n)
  const all=await db('txt','readonly',s=>s.getAll(IDBKeyRange.bound(item.l+':',item.l+':￿'),150)).catch(()=>[]);
  const docs=all.map(h=>new Set(wordsOf(h.replace(/<[^>]*>/g,' ')).map(w=>m.get(w)).filter(i=>i!==undefined)));
  return[...score].map(([i,n])=>({i,w:(1+Math.log(n))*(.4+Math.log((docs.length+2)/(docs.filter(d=>d.has(i)).length+1)))})).sort((a,b)=>b.w-a.w).slice(0,3)}
-async function depicting(labels,from,to){const q=`SELECT ?p ?img ?d ?n ?pLabel ?aLabel WHERE{hint:Query hint:optimizer "None".
- VALUES ?l{${labels.split(',').map(x=>`"${x}"@en`).join(' ')}} ?x rdfs:label ?l. ?p wdt:P180 ?x. ?p wdt:P31 wd:Q3305213; wdt:P18 ?img; wikibase:sitelinks ?n. ?p wdt:P571 ?d. ${from?`FILTER(YEAR(?d)>=${from}&&YEAR(?d)<=${to})`:''}
- OPTIONAL{?p wdt:P170 ?a} SERVICE wikibase:label{bd:serviceParam wikibase:language "fr,en,mul".}} ORDER BY DESC(?n) LIMIT 30`;
- const r=await fetch('https://query.wikidata.org/sparql?'+new URLSearchParams({format:'json',query:q}));if(!r.ok)throw Error('erreur '+r.status);
- return(await r.json()).results.bindings.map(b=>({id:b.p.value.split('/').pop(),img:b.img.value.replace(/^http:/,'https:'),title:b.pLabel?.value||'Sans titre',painter:b.aLabel&&!/^https?:|^Q\d+$/.test(b.aLabel.value)?b.aLabel.value:'Peintre inconnu',year:+b.d.value.match(/^-?\d+/)[0],n:+b.n.value}))}
+const sparql=async q=>{const r=await fetch('https://query.wikidata.org/sparql?'+new URLSearchParams({format:'json',query:q}));if(!r.ok)throw Error('erreur '+r.status);return(await r.json()).results.bindings};
+const https=u=>u.replace(/^http:/,'https:'),quoted=t=>JSON.stringify(t);
+/* 1. ce qui illustre le poème lui-même : Wikidata, puis les images de Wikimedia Commons */
+async function inspired(item){const t=short(item.t),names=['fr','en',item.l].map(l=>quoted(item.a)+'@'+l).join(' ');
+ const rows=await sparql(`SELECT DISTINCT ?w ?img ?wLabel ?cLabel ?d WHERE{hint:Query hint:optimizer "None".
+ VALUES ?t{${[item.l,'mul'].map(l=>quoted(t)+'@'+l).join(' ')}} ?poem rdfs:label ?t. ?poem wdt:P50 ?au. VALUES ?n{${names}} ?au rdfs:label ?n.
+ ?w wdt:P941|wdt:P921|wdt:P180 ?poem; wdt:P18 ?img. OPTIONAL{?w wdt:P170 ?c} OPTIONAL{?w wdt:P571 ?d}
+ SERVICE wikibase:label{bd:serviceParam wikibase:language "fr,en,mul".}} LIMIT 12`);
+ return rows.map(b=>({id:b.w.value.split('/').pop(),img:https(b.img.value),url:https(b.w.value),title:b.wLabel?.value||t,painter:b.cLabel?.value||'Artiste inconnu',year:+b.d?.value.match(/^-?\d+/)?.[0]||0,why:'Illustre ce poème'}))}
+const ART=/paint|peinture|illustrat|drawing|dessin|lithograph|engrav|gravure|etching|fresco|fresque|watercolou?r|aquarelle|gemälde|zeichnung|dipint|pintura/i;
+const NOTART=/manuscri|autograph|cover|couverture|title[ _]page|frontispice|\bpage\b|partition|sheet music|plaque|stamp|timbre/i;
+async function illustrations(item){const t=short(item.t),last=item.a.split(' ').pop();if(norm(t).length<4)return[];
+ const j=await api('https://commons.wikimedia.org/w/api.php',{action:'query',generator:'search',gsrsearch:`"${t.replace(/"/g,'')}" ${last} filetype:bitmap`,gsrnamespace:6,gsrlimit:30,prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:960});
+ const plain=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.trim();
+ return Object.values(j.query?.pages||{}).flatMap(p=>{const v=p.imageinfo?.[0],m=v?.extmetadata||{},name=p.title.replace(/^File:/,'').replace(/\.\w+$/,''),all=name+' | '+(m.Categories?.value||'');
+  if(!v||!has(all,t)||!has(all,last)||!ART.test(all)||NOTART.test(name))return[];
+  return[{id:'c'+p.pageid,img:v.thumburl||v.url,fixed:true,url:v.descriptionurl,title:name,painter:plain(m.Artist?.value).slice(0,80)||'Artiste inconnu',year:0,why:'Illustre ce poème'}]})}
+/* 2. des peintres proches du poète ; à défaut, ceux de son époque */
+const PAINTERS={'baudelaire':'Eugène Delacroix,Édouard Manet,Gustave Courbet,Honoré Daumier','nerval':'Antoine Watteau,Camille Corot,Théodore Chassériau','peguy':'Jean-François Millet,Pierre Puvis de Chavannes,Maurice Denis',
+'yeats':'Jack Butler Yeats,Dante Gabriel Rossetti,Edward Burne-Jones,John William Waterhouse','eliot':'Walter Sickert,James McNeill Whistler,Vilhelm Hammershøi,Christopher R. W. Nevinson',
+'verlaine':'Antoine Watteau,Claude Monet,James McNeill Whistler','rimbaud':'Vincent van Gogh,Odilon Redon,Gustave Courbet','mallarme':'Édouard Manet,Odilon Redon,Berthe Morisot','hugo':'Eugène Delacroix,J. M. W. Turner,Caspar David Friedrich',
+'apollinaire':'Henri Rousseau,Robert Delaunay,Amedeo Modigliani','lamartine':'Camille Corot,Caspar David Friedrich','musset':'Eugène Delacroix,Ary Scheffer','vigny':'Eugène Delacroix,Paul Delaroche',
+'ronsard':'Sandro Botticelli,Titian,François Clouet','bellay':'Sandro Botticelli,Titian,Claude Lorrain','villon':'Hieronymus Bosch,Pieter Bruegel the Elder','fontaine':'Jean-Baptiste Oudry,Frans Snyders',
+'goethe':'Caspar David Friedrich,Carl Gustav Carus,Johann Heinrich Wilhelm Tischbein','schiller':'Caspar David Friedrich,Carl Gustav Carus','heine':'Caspar David Friedrich,Carl Spitzweg','holderlin':'Caspar David Friedrich,Claude Lorrain','rilke':'Arnold Böcklin,Paula Modersohn-Becker,Gustav Klimt',
+'dante':'Giotto,Sandro Botticelli,Gustave Doré','petrarca':'Simone Martini,Sandro Botticelli,Giorgione','petrarque':'Simone Martini,Sandro Botticelli,Giorgione','leopardi':'Francesco Hayez,Caspar David Friedrich',
+'shakespeare':'John Everett Millais,Henry Fuseli,Nicholas Hilliard','blake':'William Blake,Henry Fuseli','keats':'J. M. W. Turner,John William Waterhouse,John Constable','shelley':'J. M. W. Turner,John Constable','byron':'J. M. W. Turner,Eugène Delacroix','wordsworth':'John Constable,J. M. W. Turner','coleridge':'J. M. W. Turner,Henry Fuseli',
+'poe':'Gustave Doré,Arnold Böcklin','whitman':'Winslow Homer,Thomas Eakins','dickinson':'Winslow Homer,Frederic Edwin Church','lorca':'Julio Romero de Torres,Francisco Goya','machado':'Joaquín Sorolla,Ignacio Zuloaga',
+'ovide':'Nicolas Poussin,Claude Lorrain,Titian','virgile':'Claude Lorrain,Nicolas Poussin','horace':'Claude Lorrain,Nicolas Poussin','catulle':'Lawrence Alma-Tadema,Nicolas Poussin'};
+const BY_ERA=[[1500,'Sandro Botticelli,Hieronymus Bosch,Giovanni Bellini'],[1600,'Titian,Pieter Bruegel the Elder,Giorgione'],[1700,'Nicolas Poussin,Claude Lorrain,Rembrandt'],[1800,'Antoine Watteau,Jean-Honoré Fragonard,Thomas Gainsborough'],
+ [1860,'Eugène Delacroix,Caspar David Friedrich,J. M. W. Turner,Camille Corot'],[1900,'Claude Monet,Odilon Redon,James McNeill Whistler'],[9999,'Vincent van Gogh,Gustav Klimt,Pierre Bonnard']];
+const paintersFor=(a,era)=>{const w=' '+norm(a)+' ',k=Object.keys(PAINTERS).find(k=>w.includes(' '+k+' '));return(k?PAINTERS[k]:BY_ERA.find(x=>(era||1850)<x[0])[1]).split(',')};
+const worksOf=new Map();
+function painted(name){if(!worksOf.has(name))worksOf.set(name,sparql(`SELECT ?p ?img ?fr ?en ?d ?n WHERE{hint:Query hint:optimizer "None".
+ ?a rdfs:label ${quoted(name)}@en. ?a wdt:P31 wd:Q5. ?p wdt:P170 ?a; wdt:P31 wd:Q3305213; wdt:P18 ?img; wikibase:sitelinks ?n.
+ OPTIONAL{?p rdfs:label ?fr. FILTER(lang(?fr)="fr")} OPTIONAL{?p rdfs:label ?en. FILTER(lang(?en)="en")} OPTIONAL{?p wdt:P571 ?d}} ORDER BY DESC(?n) LIMIT 250`)
+ .then(r=>r.map(b=>({id:b.p.value.split('/').pop(),img:https(b.img.value),url:https(b.p.value),title:b.fr?.value||b.en?.value||'Sans titre',fr:b.fr?.value||'',en:b.en?.value||'',painter:name,year:+b.d?.value.match(/^-?\d+/)?.[0]||0,n:+b.n.value})))
+ .catch(e=>{worksOf.delete(name);throw e}));return worksOf.get(name)}
+const hash=t=>[...t].reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,7);
+/* le sujet est cherché dans le titre du tableau : c'est ce que le peintre a voulu montrer */
+async function nearby_painters(item,text,era){const names=paintersFor(item.a,era),r=await Promise.allSettled(names.map(painted));
+ const all=r.flatMap(x=>x.value||[]);if(!all.length){if(r.some(x=>x.status==='rejected'))throw Error('tableaux indisponibles');return[]}
+ const subs=await subjects(item,text),mine=new Set(wordsOf(short(item.t)).filter(w=>w.length>3)),seen=new Set();
+ return all.filter(c=>!seen.has(c.id)&&seen.add(c.id)&&!/portrait/i.test(c.fr+' '+c.en)).map(c=>{let score=0;const why=[];
+   const titled=[['fr',c.fr],['en',c.en]].flatMap(([l,t])=>wordsOf(t).map(w=>[l,w]));
+   subs.forEach(u=>{if(titled.some(([l,w])=>(lex(l).get(w)??lex(l).get(w.replace(/s$/,'')))===u.i)){score+=u.w;why.push(THEMES[u.i][0])}});
+   if(titled.some(([,w])=>mine.has(w))){score+=4;why.unshift('même titre')}
+   return{...c,score,rank:hash(item.t+c.id),why:why.length?'Peintre proche du poète ; dans le titre : '+why.join(', '):'Peintre proche du poète'}})
+  .sort((a,b)=>b.score-a.score||a.rank-b.rank)}
 const found_=new Map();
 async function paintings(item,text,era){const k=key(item);if(found_.has(k))return found_.get(k);
- let subs=await subjects(item,text);const guessed=subs.length>0;if(!guessed)subs=[{i:-1,w:1}];
- const theme=s=>s.i<0?['paysage','landscape art,landscape']:THEMES[s.i];
- const best=new Map();let failed=0;
- for(const span of era?[30,90,0]:[0]){
-  const r=await Promise.allSettled(subs.map(s=>depicting(theme(s)[1],span?era-span:0,era+span)));
-  r.forEach((x,j)=>{if(x.status!=='fulfilled'){failed++;return}const s=subs[j],name=theme(s)[0],seen=new Set();
-   x.value.forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);const o=best.get(c.id)||{...c,score:0,why:[],span:span||999};if(!o.why.includes(name)){o.why.push(name);o.score+=s.w}best.set(c.id,o)})});
-  if(best.size>=9)break}
- if(!best.size&&failed)throw Error('tableaux indisponibles');
- const list=[...best.values()].sort((a,b)=>a.span-b.span||b.why.length-a.why.length||b.score-a.score||b.n-a.n).slice(0,18)
-  .map(({img,title,painter,year,why,id})=>({id,img,title,painter,year,why:guessed?why:[]}));
- found_.set(k,list);return list}
+ const direct=item.a?await Promise.allSettled([inspired(item),illustrations(item)]):[];
+ const first=direct.flatMap(x=>x.value||[]).slice(0,9);let rest=[];
+ try{rest=await nearby_painters(item,text,era)}catch(e){if(!first.length)throw e}
+ const list=[...first,...rest].slice(0,18).map(({id,img,title,painter,year,why,url,fixed})=>({id,img,title,painter,year,why,url,...(fixed?{fixed}:{}),v:2}));
+ if(list.length)found_.set(k,list);return list}
 const sized=(u,w)=>u+(u.includes('?')?'&':'?')+'width='+w;
 /* le tableau choisi est gardé ; le premier choix est automatique */
-async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};let chosen=S.art[k];
+async function artwork(box,h,item,text,era,live){const k=key(item);S.art??={};if(S.art[k]&&!S.art[k].none&&S.art[k].v!==2)delete S.art[k];let chosen=S.art[k];
  const offer=()=>{unhero(box);if(!box.querySelector(':scope>.pickart'))box.append(el('div',{class:'bar pickart'},btn('Choisir un tableau',()=>gallery(box,item,text,era,live))))};
  if(chosen?.none)return queueMicrotask(()=>live()&&offer());
  if(!h)return;h.setAttribute('role','button');h.setAttribute('aria-label','Tableau : détails et changement');h.onclick=e=>{if(!e.target.closest('.back'))gallery(box,item,text,era,live)};
  if(!chosen){try{chosen=(await paintings(item,text,era))[0]}catch(e){chosen=null}
   if(!live())return;if(S.art[k])return;if(!chosen)return offer();S.art[k]=chosen;save()}
- picture(h,sized(chosen.img,960),chosen.title+', '+chosen.painter,offer)}
+ picture(h,chosen.fixed?chosen.img:sized(chosen.img,960),chosen.title+', '+chosen.painter,offer)}
 function gallery(box,item,text,era,live){const k=key(item),sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Tableau'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
  veil.onclick=e=>e.target===veil&&close();document.body.append(veil);
  const apply=c=>{S.art[k]=c;save();close();if(live())draw()};
  const cur=S.art?.[k]?.none?null:S.art?.[k],grid=el('div',{},el('p',{class:'mu'},'Recherche de tableaux…'));
- sheet.append(...(cur?[el('img',{class:'full',src:sized(cur.img,960),alt:cur.title}),el('h2',{},cur.title),el('p',{},cur.painter+(cur.year?', '+cur.year:'')),
-   el('p',{class:'mu'},cur.why?.length?'Choisi pour : '+cur.why.join(', '):'Aucun sujet reconnu dans le texte : un paysage de l’époque.'),
-   el('p',{},el('a',{href:'https://www.wikidata.org/wiki/'+cur.id,target:'_blank',rel:'noopener'},'Fiche du tableau'))]:[]),
+ sheet.append(...(cur?[el('img',{class:'full',src:cur.fixed?cur.img:sized(cur.img,960),alt:cur.title}),el('h2',{},cur.title),el('p',{},cur.painter+(cur.year?', '+cur.year:'')),
+   el('p',{class:'mu'},cur.why),
+   el('p',{},el('a',{href:cur.url,target:'_blank',rel:'noopener'},'Fiche du tableau'))]:[]),
   el('h2',{},'Changer de tableau'),grid,
   cur?btn('Retirer le tableau',()=>apply({none:true}),'row'):null,btn('Fermer',close,'row'));
  paintings(item,text,era).then(list=>{if(!list.length){grid.replaceChildren(el('p',{class:'mu'},'Aucun tableau trouvé pour ce poème.'));return}
-  grid.replaceChildren(el('div',{class:'grid'},...list.map(c=>{const b=el('button',{class:c.id===cur?.id?'p':'',title:c.title+' · '+c.painter,'aria-label':c.title+', '+c.painter,onclick:()=>apply(c)},el('img',{loading:'lazy',src:sized(c.img,330),alt:''}));return b})))})
+  grid.replaceChildren(el('div',{class:'grid'},...list.map(c=>{const b=el('button',{class:c.id===cur?.id?'p':'',title:c.title+' · '+c.painter,'aria-label':c.title+', '+c.painter,onclick:()=>apply(c)},el('img',{loading:'lazy',src:c.fixed?c.img:sized(c.img,330),alt:''}));return b})))})
   .catch(()=>grid.replaceChildren(el('p',{class:'mu'},'Recherche impossible. Réessayez plus tard.')))}
 
 /* traduction française d'un poème étranger */
@@ -936,7 +972,7 @@ const applySize=()=>document.documentElement.style.fontSize=(SIZES.some(x=>x[1]=
 applySize();
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 46'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 47'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
