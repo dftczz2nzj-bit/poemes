@@ -124,7 +124,16 @@ async function draw(){closePick();const my=++token,box=el('div');const again=sta
  try{await stack[stack.length-1](box,()=>my===token)}catch(e){box.append(el('p',{},'Impossible de charger. Vérifiez la connexion. ('+e.message+')'),btn('Réessayer',draw))}}
 
 /* Wikisource */
-async function api(base,p){let r;for(let n=0;;n++){r=await fetch(base+'?'+new URLSearchParams({format:'json',origin:'*',...p}));if(n>2||![429,502,503].includes(r.status))break;await new Promise(f=>setTimeout(f,1000*(n+1)))}if(!r.ok)throw Error('erreur '+r.status);return r.json()}
+/* Wikisource refuse les rafales : quatre demandes à la fois, et on patiente avant de réessayer */
+let apiBusy=0,apiRefused=0;const apiQueue=[];
+async function api(base,p){if(apiBusy<4)apiBusy++;else await new Promise(f=>apiQueue.push(f));
+ try{const url=base+'?'+new URLSearchParams({format:'json',origin:'*',...p});let r;
+  for(let n=0;;n++){try{r=await fetch(url,{signal:AbortSignal.timeout?.(20000)})}catch(e){if(n>2||!navigator.onLine)throw e;r=null}
+   if(r&&![429,502,503].includes(r.status))break;
+   /* refusé jusqu'au bout récemment : on n'insiste plus pendant trente secondes */
+   if(n>3||Date.now()-apiRefused<30000){if(r){apiRefused=Date.now();break}throw Error('réseau')}await new Promise(f=>setTimeout(f,Math.min(+r?.headers.get('retry-after')*1000||1000*2**n,10000)))}
+  if(!r.ok)throw Error('erreur '+r.status);return await r.json()}
+ finally{const next=apiQueue.shift();next?next():apiBusy--}}
 const ws=l=>`https://${l}.wikisource.org/w/api.php`;
 async function search(l,q){const j=await api(ws(l),{action:'query',list:'search',srsearch:q,srnamespace:0,srlimit:40});return j.query.search.map(x=>x.title)}
 /* les fiches techniques de Wikidata (identifiants VIAF, GND…) ne sont pas du texte à lire */
@@ -248,6 +257,8 @@ function ownChoice(doc,a){const sur=lastName(a.n);for(const li of doc.querySelec
 function ownLinks(list,a){const sur=lastName(a.n),named=t=>t.match(/\(([^()«»]+)\)\s*$/)?.[1],mine=t=>norm(named(t)||'').split(' ').includes(sur);
  return list.some(mine)?list.filter(t=>!named(t)||mine(t)||/^\d{4}$/.test(named(t))):list}
 async function everyPoem(a){const r=await Promise.allSettled(a.c.map(t=>contents(a,t)));
+ /* les refusées sont redemandées une à une */
+ for(let i=0,bad=0;i<r.length&&bad<3;i++)if(r[i].status==='rejected'){try{r[i]={status:'fulfilled',value:await contents(a,a.c[i])};bad=0}catch(e){bad++}}
  const seen=new Map();r.flatMap(x=>x.value||[]).forEach(x=>{if(!/\/(Texte entier|Table des matières|Contents)$/i.test(x.t))seen.set(x.t,x)});
  /* les poèmes déjà lus ou gardés dans une liste comptent aussi, même hors de tout recueil */
  knownPoems(a).forEach(x=>{if(!seen.has(x.t))seen.set(x.t,x)});
@@ -789,7 +800,9 @@ async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes
  const{poems:found,failed,tree}=await everyPoem(a);if(!live())return;wait.remove();
  if(tree)box.append(el('p',{class:'mu'},tree==='down'?'PoeTree injoignable : liste tirée de Wikisource seul.':tree==='wait'?(robotTrouble?'Robot PoeTree : '+robotTrouble+'.':'Le robot copie les données PoeTree de cet auteur : revenez dans quelques minutes.'):`Liste établie avec PoeTree (${tree} poèmes, CC BY-SA ou BY-NC-SA) et Wikisource.`));
  const poems=found.sort((x,y)=>sortKey(x).localeCompare(sortKey(y),a.l,{numeric:true}));
- if(failed.length)box.append(el('p',{class:'mu'},'Recueils non chargés : '+failed.join(', ')));
+ if(failed.length)box.append(el('p',{class:'mu'},`${failed.length} page${failed.length>1?'s':''} de Wikisource non chargée${failed.length>1?'s':''}.`),el('div',{class:'bar'},btn('Réessayer',draw)));
+ /* les « recueils » d'un seul poème sont notés comme poèmes : la prochaine fois, rien à redemander */
+ else if(a.c.length>10)sortOut(a,a.c).catch(()=>{});
  if(!poems.length){box.append(el('p',{},a.c.length?'Aucun poème trouvé. Ouvrez un recueil ou utilisez la recherche.':'Pas encore de poème ici. Les textes de sa page Wikisource sont dans « Par recueil » : ceux que vous ouvrez s’ajoutent ensuite ici.'));return}
  const zone=el('div'),busy=el('p',{class:'mu',hidden:''},'Recherche des doublons…');
  const show_=list=>zone.replaceChildren(poemList(list.map(x=>({l:a.l,t:x.t,a:a.n,c:x.from})),{by:a,placeholder:`Filtrer ${list.length} poèmes`,meta:i=>i.c===i.t?null:i.c.replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,'')}));
@@ -1382,7 +1395,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 78'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 79'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
