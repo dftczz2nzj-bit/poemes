@@ -11,6 +11,7 @@ body{margin:0;min-height:100vh;--page:color-mix(in srgb,var(--lv,var(--bg)) 50%,
 h1{font:600 1.8824rem/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:14px 0 4px;letter-spacing:.01em}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
 details.fold{margin:2px 0}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
+h3{font-size:.95rem;margin:14px 0 4px}
 details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
 h2{font-size:0.7059rem;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:10px 15px}
@@ -312,7 +313,7 @@ function splitView(l,t,a,box){
  box.append(el('h1',{},label(t)),el('p',{class:'mu'},[a,'divisé en '+partsOf(l,t).length+' poèmes'].filter(Boolean).join(' · ')),
  saveBar({l,n:a},t),
  poemList(partsOf(l,t).map(x=>({l,t:x,a,c:t})),{meta:()=>null}),
- el('div',{class:'bar'},btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()})))}
+ tools(el('div',{class:'bar'},btn('Réunir en un seul texte',()=>{delete S.split[l+':'+t];index.clear();save();draw()}))))}
 
 /* écrans */
 const any=l=>l[Math.floor(Math.random()*l.length)];
@@ -381,14 +382,14 @@ const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(k=>{const b=btn(k?'':'Tous',()=>{langFilter=k;draw()},k===langFilter?'p':'');
   if(k){b.append(flag(k));b.setAttribute('aria-label',LANGS[k])}b.setAttribute('aria-pressed',k===langFilter);return b})));
  const find=el('input',{type:'search',placeholder:'Mes auteurs','aria-label':'Rechercher dans mes auteurs'}),list=el('div');
- const favs=a=>(S.lists['Favoris']||[]).filter(i=>byName(i.a)===a).length;
+ const favs=a=>new Set(poemsOnly(Object.values(S.lists).flat()).filter(i=>byName(i.a)===a).map(key)).size;
  const year0=a=>{const b=birth(a);return Number.isFinite(b)?b:9999};
  const ORDER={added:null,date:(x,y)=>year0(x)-year0(y),recent:(x,y)=>(year0(x)===9999)-(year0(y)===9999)||year0(y)-year0(x),lang:(x,y)=>LANGS[mainLang(x)].localeCompare(LANGS[mainLang(y)],'fr')||x.n.localeCompare(y.n,'fr'),fav:(x,y)=>favs(y)-favs(x)||x.n.localeCompare(y.n,'fr')};
- const order=el('select',{'aria-label':'Trier les auteurs'},...[['added','Tri : ordre d’ajout'],['date','Tri : par date (du plus ancien)'],['recent','Tri : par date (du plus récent)'],['lang','Tri : par langue'],['fav','Tri : par nombre de favoris']].map(([v,t])=>el('option',{value:v},t)));
+ const order=el('select',{'aria-label':'Trier les auteurs'},...[['added','Tri : ordre d’ajout'],['date','Tri : par date (du plus ancien)'],['recent','Tri : par date (du plus récent)'],['lang','Tri : par langue'],['fav','Tri : par poèmes dans mes listes']].map(([v,t])=>el('option',{value:v},t)));
  order.value=S.sort in ORDER?S.sort:'added';order.onchange=()=>{S.sort=order.value;save();fill()};
  const fill=()=>{const found=S.authors.filter(a=>(!langFilter||mainLang(a)===langFilter)&&norm(a.n).includes(norm(find.value)));
   if(ORDER[order.value])found.sort(ORDER[order.value]);
-  list.replaceChildren(...found.map(a=>{const life=a.info?.life||LIFE[a.n],n=favs(a),r=row(a.n,order.value==='fav'?[life,n+(n>1?' favoris':' favori')].filter(Boolean).join(' · '):life,()=>show(author(a)));r.prepend(authorFlag(a));const c=colour(a);if(c)r.style.boxShadow='inset 6px 0 0 '+c;return r}));
+  list.replaceChildren(...found.map(a=>{const life=a.info?.life||LIFE[a.n],n=favs(a),r=row(a.n,order.value==='fav'?[life,n+(n>1?' poèmes gardés':' poème gardé')].filter(Boolean).join(' · '):life,()=>show(author(a)));r.prepend(authorFlag(a));const c=colour(a);if(c)r.style.boxShadow='inset 6px 0 0 '+c;return r}));
   if(!found.length)list.append(el('p',{class:'mu'},'Aucun auteur trouvé. Vous pouvez l’ajouter ci-dessous.'))};
  find.oninput=fill;fill();box.append(el('div',{class:'findbar'},find,btn('Au hasard',()=>{const l=S.authors.filter(a=>(!langFilter||mainLang(a)===langFilter)&&norm(a.n).includes(norm(find.value)));if(l.length)lucky(()=>author(fresh(l,a=>a.n)))},'p')),order,list);
  const verse=el('input',{type:'search',placeholder:'Quelques mots','aria-label':'Chercher un vers'}),hunt=()=>{const v=verse.value.trim();if(norm(v).length>2)show(verses(v))};
@@ -619,7 +620,7 @@ const collection=(a,title)=>async(box,live)=>{if(partsOf(a.l,title))return split
   a.tr?null:a.c.includes(title)?btn('Retirer des recueils',()=>{a.c=a.c.filter(x=>x!==title);save();draw()}):btn('Ajouter aux recueils',()=>{a.c.push(p.title);save();draw()})));
  if(sub.length)box.append(poemList(sub.map(item)));
  if(other.length){box.append(el('h2',{},sub.length?'Autres liens':'Poèmes et liens'));other.filter(t=>!hidden(a.l,t)).forEach(t=>box.append(row(short(t),null,()=>show(collection(a,t)))))}
- box.append(kindBar(a.n,a.l,[...new Set([title,p.title])],'book'))};
+ box.append(tools(kindBar(a.n,a.l,[...new Set([title,p.title])],'book')))};
 /* année indiquée par Wikisource (métadonnées de la page ou en-tête) */
 function wsYear(doc){const m=doc.querySelector('.ws-year,#ws-year')?.textContent.match(/1[5-9]\d\d|20\d\d/);if(m)return m[0];
  return doc.querySelector('#headertemplate,.headertemplate,.ws-header')?.textContent.match(/\((1[5-9]\d\d|20\d\d)\)/)?.[1]}
@@ -694,7 +695,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
  box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);layLines(text);hang();turner(box,text,item,seq,live);if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
- if(live())box.append(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))]));
+ if(live())box.append(tools(isPdb(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))])));
  if(live())discover(box,item,text.textContent,live)};
 /* ---- à découvrir : Gemini suggère, Wikisource confirme avant qu'on affiche ---- */
 const askList=async prompt=>{let j=JSON.parse((await gemini(prompt)).replace(/^```(json)?|```$/g,'').trim());return Array.isArray(j)?j:j.works||j.poems||j.poets||[]};
@@ -1008,8 +1009,9 @@ async function librivox(item){const last=item.a.split(' ').pop();
 const player=(name,src)=>el('div',{},el('p',{class:'mu'},name),el('audio',{controls:'',preload:'none',src}));
 /* rubrique repliée, qui reste ouverte quand on vient d'y ajouter quelque chose */
 let unfolded='';
-function fold(title,id){const zone=el('div'),d=el('details',{class:'fold'},el('summary',{},el('h2',{},title)),zone);if(unfolded===id){d.open=true;unfolded=''}return[d,zone]}
-async function audio(box,item,live){const k=key(item),[listening,zone]=fold('Écouter','son:'+k),[reading,mine]=fold('Ma lecture','voix:'+k);box.append(listening,reading);
+function tools(...nodes){const[d,zone]=fold('Réglages','');zone.append(...nodes);return d}
+function fold(title,id){const zone=el('div'),d=el('details',{class:'fold'},el('summary',{},el('h2',{},title)),zone);if(id&&unfolded===id){d.open=true;unfolded=''}return[d,zone]}
+async function audio(box,item,live){const k=key(item),[listening,zone]=fold('Écouter','son:'+k),mine=el('div');box.append(listening);
  (S.audio[k]||[]).forEach(u=>zone.append(player('Lien ajouté',u)));
  const found=el('div'),search=btn('Chercher un enregistrement',async()=>{search.disabled=true;found.replaceChildren(el('p',{},'Recherche…'));
   const r=await Promise.allSettled([commons(item),librivox(item)]),all=r.flatMap(x=>x.value||[]),failed=r.some(x=>x.status==='rejected');
@@ -1018,10 +1020,11 @@ async function audio(box,item,live){const k=key(item),[listening,zone]=fold('Éc
  const q=encodeURIComponent(`${short(item.t)} ${item.a}`),ext=(t,u)=>el('a',{href:u,target:'_blank',rel:'noopener'},t);
  zone.append(search,found,el('p',{},ext('YouTube','https://www.youtube.com/results?search_query='+q),' · ',ext('Littérature audio','https://www.litteratureaudio.com/?s='+encodeURIComponent(short(item.t)))),
   btn('Ajouter un lien audio',()=>{const u=prompt('Adresse https du fichier audio');if(u&&u.startsWith('https://')){(S.audio[k]??=[]).push(u);save();unfolded='son:'+k;draw()}}));
+ zone.append(el('h3',{},'Ma lecture'),mine);
  const saved=await db('rec','readonly',s=>s.get(k)).catch(()=>null);if(!live())return;
  let rec;const toggle=btn('● Enregistrer',async()=>{if(rec&&rec.state==='recording'){rec.stop();return}
   try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>parts.push(e.data);
-   rec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());await db('rec','readwrite',s=>s.put(new Blob(parts,{type:rec.mimeType}),k));if(live()){unfolded='voix:'+k;draw()}};rec.start();toggle.textContent='■ Arrêter'}
+   rec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());await db('rec','readwrite',s=>s.put(new Blob(parts,{type:rec.mimeType}),k));if(live()){unfolded='son:'+k;draw()}};rec.start();toggle.textContent='■ Arrêter'}
   catch(e){alert('Micro indisponible ou non autorisé.')}});
  if(saved)mine.append(el('audio',{controls:'',src:URL.createObjectURL(saved)}));mine.append(toggle)}
 
@@ -1148,7 +1151,7 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 56'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 57'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
