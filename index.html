@@ -76,6 +76,7 @@ nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;p
 .poem .titre{display:block;text-align:center;font-weight:400;font-variant-caps:small-caps;text-transform:lowercase;letter-spacing:0}.poem .titre *{font-weight:inherit}.poem .titre::first-letter{text-transform:uppercase}.poem .titre.num{text-transform:none;font-variant-caps:normal}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}[dir=rtl] .v.long{text-align-last:left}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
 mark{background:none;color:inherit;border-bottom:2px solid var(--ac)}mark.autre{background:rgba(200,160,90,.22)}.annot{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:.82rem;line-height:1.4;border-left:2px solid var(--ac);padding:2px 0 2px 10px;margin:4px 0 8px;color:var(--mu)}.annot b{color:var(--ac)}.annote .av{margin:0 0 .25em}.annote .morceau{margin-bottom:1em}.mq{font-size:.7rem;color:var(--mu);margin-left:8px;white-space:nowrap}.marge dl{font-size:.85rem;margin:4px 0}.marge dt{color:var(--ac);margin-top:6px}.marge dd{margin:0}
+.source{margin:10px 0 16px}.source h3{font-size:1rem;margin:8px 0}.source p{font-size:.92rem;white-space:pre-line}
 .appris .av{margin:0 0 .3em}.appris .morceau{margin-bottom:1em}.appris .cache{width:100%;text-align:left;font:inherit;font-size:.9rem;color:var(--mu);padding:6px 12px}.appris .cache.vu{color:inherit;font-size:1em;background:none;border-color:transparent;padding:0}.ini{border-bottom:1px solid var(--ln)}.niveaux{flex-wrap:wrap}
 .forme{margin-top:14px}.forme summary{font-size:.9rem}.forme dl{margin:4px 0;font-size:.9rem}.forme dt{color:var(--ac);margin-top:8px}.forme dd{margin:0}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
@@ -1543,6 +1544,42 @@ Règles : signale chaque passage écrit dans une autre langue que le reste du po
 function marquer(line,extraits){const flat=t=>t.replace(/’/g,"'").toLowerCase(),f=flat(line),spans=[];
  extraits.forEach(x=>{const i=f.indexOf(flat(x.extrait));if(i>=0&&!spans.some(s=>i<s[1]&&i+x.extrait.length>s[0]))spans.push([i,i+x.extrait.length,x.genre])});
  let last=0;const out=[];spans.sort((a,b)=>a[0]-b[0]).forEach(([a,b,g])=>{out.push(line.slice(last,a),el('mark',{class:g==='langue'?'autre':''},line.slice(a,b)));last=b});out.push(line.slice(last));return out}
+/* ce qui a déjà été écrit sur le poème : des extraits tels quels, avec leur origine ; rien n'est résumé */
+const wikiApi=l=>`https://${l}.wikipedia.org/w/api.php`;
+const wikiLink=(l,t,site='wikipedia')=>`https://${l}.${site}.org/wiki/${encodeURIComponent(t.replace(/ /g,'_'))}`;
+const SECTIONS=/analys|comment|interpr|th[èe]me|theme|r[ée]ception|critic|critique|post[ée]rit|legacy|forme|structur|style|sources|contexte|background|gen[èe]se|composition|analisi|critica|an[áa]lisis/i;
+const coupe=(t,max)=>t.length<=max?t:t.slice(0,t.lastIndexOf(' ',max))+' …';
+const extrait=async(l,title)=>Object.values((await api(wikiApi(l),{action:'query',prop:'extracts',explaintext:1,exsectionformat:'wiki',redirects:1,titles:title})).query?.pages||{})[0]?.extract||'';
+const nomPoeme=item=>short(item.t).replace(/\s*\(.*$/,'').trim();
+/* l'article consacré au poème : même titre, et il parle bien de cet auteur et d'un poème */
+async function articlePoeme(item,l){const nom=nomPoeme(item),sur=lastName(item.a),bare=t=>norm(t.replace(/\s*\(.*$/,'')).replace(/^(the|a|an|le|la|les|l) /,'');
+ const j=await api(wikiApi(l),{action:'query',list:'search',srsearch:`${nom} ${item.a}`,srlimit:6});
+ const hit=(j.query?.search||[]).find(x=>bare(x.title)===bare(nom));if(!hit)return null;
+ const text=await extrait(l,hit.title),[intro,...rest]=text.split(/\n(?==)/);
+ if(!has(intro,sur)||!/po[èeé]m|po[ée]sie|poetry|sonnet|poesia|ballad|verse/i.test(intro))return null;
+ const parts=[intro,...rest.join('\n').split(/\n(?=== )/).filter(s=>SECTIONS.test(s.split('\n')[0]))].map(s=>coupe(s.replace(/^=+\s*(.*?)\s*=+$/gm,'$1 :').trim(),900)).filter(Boolean).slice(0,4);
+ return{l,title:hit.title,parts}}
+/* les passages des articles sur l'auteur qui nomment le poème */
+async function passagesAuteur(item,l){const nom=nomPoeme(item);if(nom.length<6)return null;
+ const j=await api(wikiApi(l),{action:'query',list:'search',srsearch:item.a,srlimit:1}),title=j.query?.search?.[0]?.title;if(!title||!has(title,lastName(item.a)))return null;
+ const parts=(await extrait(l,title)).split('\n').filter(x=>x.length>80&&has(x,nom)).slice(0,3).map(x=>coupe(x,700));
+ return parts.length?{l,title,parts}:null}
+/* les textes de Wikisource qui citent le poème et son auteur : critiques, préfaces, études */
+async function textesCitant(item,l){const nom=nomPoeme(item);if(nom.length<6)return[];
+ const j=await api(ws(l),{action:'query',list:'search',srsearch:`"${nom.replace(/"/g,' ')}" "${item.a.split(' ').pop()}"`,srnamespace:0,srlimit:15});
+ return(j.query?.search||[]).filter(x=>!has(x.title,nom)&&x.title!==item.t).slice(0,4).map(x=>({l,title:x.title,snippet:plainText(x.snippet)}))}
+async function surLePoeme(item,zone,live){const wait=el('p',{class:'mu'},'Recherche de ce qui a été écrit sur ce poème…');zone.append(el('h2',{},'Sur ce poème'),wait);
+ const langs=[...new Set(['fr',item.l,'en'])],safe=p=>p.catch(()=>null),ext=(href,t)=>el('a',{href,target:'_blank',rel:'noopener'},t);
+ let articles=(await Promise.all(langs.map(l=>safe(articlePoeme(item,l))))).filter(Boolean).slice(0,2);
+ const auteur=(await Promise.all(langs.map(l=>safe(passagesAuteur(item,l))))).filter(x=>x&&!articles.some(a=>a.l===x.l)).slice(0,2);
+ const textes=(await Promise.all([...new Set(['fr',item.l])].map(l=>safe(textesCitant(item,l))))).flat().filter(Boolean).slice(0,5);
+ if(!live())return;wait.remove();
+ const bloc=(x,head)=>el('div',{class:'source'},el('h3',{},head),...x.parts.map(t=>el('p',{lang:x.l},t)),el('small',{class:'mu'},'Wikipédia, CC BY-SA · ',ext(wikiLink(x.l,x.title),'lire l’article')));
+ zone.append(...articles.map(x=>bloc(x,`${x.title} (${LANGS[x.l]?.toLowerCase()||x.l})`)),...auteur.map(x=>bloc(x,`Dans l’article « ${x.title} » (${LANGS[x.l]?.toLowerCase()||x.l})`)));
+ if(textes.length)zone.append(el('div',{class:'source'},el('h3',{},'Textes de Wikisource qui le citent'),...textes.map(x=>el('p',{},ext(wikiLink(x.l,x.title,'wikisource'),x.title),el('br'),el('small',{class:'mu'},'… '+x.snippet+' …')))));
+ if(!articles.length&&!auteur.length&&!textes.length)zone.append(el('p',{class:'mu'},'Rien trouvé sur Wikipédia ni sur Wikisource pour ce poème.'));
+ const q=encodeURIComponent(`"${nomPoeme(item)}" ${item.a}`);
+ zone.append(el('p',{class:'mu'},'Chercher plus loin : ',ext('https://scholar.google.com/scholar?q='+q,'Google Scholar'),' · ',ext('https://www.persee.fr/search?ta=article&q='+q,'Persée'),' · ',ext('https://gallica.bnf.fr/services/engine/search/sru?operation=searchRetrieve&query='+encodeURIComponent(`gallica all "${nomPoeme(item)} ${lastName(item.a)}"`),'Gallica')))}
 const annotate=item=>async(box,live)=>{const wait=el('p',{},'Chargement…');box.append(wait);
  const d=el('div');d.append(clean(new DOMParser().parseFromString(await poemHtml(item),'text/html').body));stripTitle(d,[item.t,item.c]);
  const edition=await notesEdition(item).catch(()=>null);if(item.l==='en')await dicoAnglais();if(!live())return;wait.remove();
@@ -1564,7 +1601,7 @@ const annotate=item=>async(box,live)=>{const wait=el('p',{},'Chargement…');box
    if(item.l==='fr'&&+compte[i]>syllVers(line)[0]){const w=(line.match(/[\p{L}]+/gu)||[]).filter(x=>{const[a,b]=syllMot(x.toLowerCase());return b>a});
     if(w.length)sous.append(el('div',{class:'annot'},el('b',{},'Diérèse'),` probable sur « ${w.join(' », « ')} » : deux voyelles se disent en deux syllabes.`))}});
   text.append(bloc)});
- box.append(text);
+ const sur=el('div');box.append(text,sur);surLePoeme(item,sur,live).catch(()=>{});
  if(!geminiKey()){etat.textContent='Pour les notes sur le sens, les allusions et les passages en langue étrangère, ajoutez une clé Gemini dans les réglages.';return}
  const demander=async()=>{etat.textContent='Le professeur lit le poème…';
   try{const g=await notesProf(item,vers);if(!live())return;
@@ -1780,7 +1817,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 85'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 86'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
