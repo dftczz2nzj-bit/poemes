@@ -1603,10 +1603,73 @@ function geminiSettings(){const field=el('input',{type:'password',placeholder:'C
   try{await gemini('Réponds avec ce JSON : {"ok":true}');state.textContent='La clé fonctionne.';prepare_()}catch(e){state.textContent='Échec : '+e.message+'.'}},'p');
  return[el('h2',{},'Tableaux avec Gemini'),el('p',{class:'mu'},'Facultatif. Gemini propose des tableaux, des poèmes voisins et un auteur à découvrir. Le texte du poème, les noms de vos auteurs et des titres de vos listes sont envoyés à Google, qui peut les réutiliser avec l’offre gratuite.'),
   el('p',{},el('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'Créer une clé gratuite (compte Google)')),field,el('div',{class:'bar'},keep),state]}
+/* essai : la voix de l'iPhone sur « Spleen », tel quel puis réécrit pour garder les douze syllabes */
+const SPLEEN=`Quand le ciel bas et lourd pèse comme un couvercle
+Sur l’esprit gémissant en proie aux longs ennuis,
+Et que de l’horizon embrassant tout le cercle
+Il nous verse un jour noir plus triste que les nuits ;
+
+Quand la terre est changée en un cachot humide,
+Où l’Espérance, comme une chauve-souris,
+S’en va battant les murs de son aile timide
+Et se cognant la tête à des plafonds pourris ;
+
+Quand la pluie étalant ses immenses traînées
+D’une vaste prison imite les barreaux,
+Et qu’un peuple muet d’infâmes araignées
+Vient tendre ses filets au fond de nos cerveaux,
+
+Des cloches tout à coup sautent avec furie
+Et lancent vers le ciel un affreux hurlement,
+Ainsi que des esprits errants et sans patrie
+Qui se mettent à geindre opiniâtrément.
+
+— Et de longs corbillards, sans tambours ni musique,
+Défilent lentement dans mon âme ; l’Espoir,
+Vaincu, pleure, et l’Angoisse atroce, despotique,
+Sur mon crâne incliné plante son drapeau noir.`;
+const SPLEEN_DIT=`Quand le ciel bas et lourd pèzeu comme un couvercle
+Sur l’esprit gémissant en proie aux longs ennuis,
+Et que de l’horizon embrassant tout le cercle
+Il nous verse un jour noir plus tristeu que les nuits ;
+
+Quand la terre est changée en un cachot humide,
+Où l’Espéranceu, comme une chauveu-souris,
+S’en va battant les murs de son aileu timide
+Et se cognant la tête à des plafonds pourris ;
+
+Quand la pluie étalant ses immenseu traînées
+D’uneu vasteu prison imiteu les barreaux,
+Et qu’un peupleu mu, et d’infâmeu zaraignées
+Vient tendreu ses filets au fond de nos cerveaux,
+
+Des clocheu tout à coup sauteu tavec furie
+Et lanceu vers le ciel un affreux hurleument,
+Ainsi que des esprits errants et sans patrie
+Qui se metteu tà geindreu opini, âtrément.
+
+— Et de longs corbillards, sans tambours ni musique,
+Défileu lenteument dans mon âmeu ; l’Espoir,
+Vaincu, pleureu, et l’Angoisse atroceu, despotique,
+Sur mon crâne incliné planteu son drapeau noir.`;
+let lecture=0;
+function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'}),pick=el('select',{'aria-label':'Voix française'});
+ const head=[el('h2',{},'Essai de voix'),el('p',{class:'mu'},'« Spleen » de Baudelaire, lu par la voix de l’iPhone : d’abord tel quel, puis avec le texte réécrit pour faire entendre les douze syllabes. Coupez le mode silencieux.')];
+ if(!synth)return[...head,el('p',{class:'mu'},'Cet appareil ne propose pas de voix.')];
+ const french=()=>synth.getVoices().filter(v=>v.lang.replace('_','-').startsWith('fr'));
+ const offer=()=>{const list=french(),was=localStorage.getItem('voix')||'';pick.replaceChildren(el('option',{value:''},'Voix par défaut'),...list.map(v=>el('option',{value:v.voiceURI},`${v.name} (${v.lang})`)));pick.value=list.some(v=>v.voiceURI===was)?was:''};
+ offer();synth.onvoiceschanged=offer;pick.onchange=()=>{try{localStorage.setItem('voix',pick.value)}catch(e){}};
+ const stop=()=>{lecture++;synth.cancel();state.textContent=''};
+ const read=(text,name)=>{stop();const run=lecture,lines=text.split('\n');let i=0,breath=0;
+  const next=()=>{if(run!==lecture)return;while(i<lines.length&&!lines[i]){breath=700;i++}if(i>=lines.length){state.textContent='Terminé.';return}
+   const say=()=>{if(run!==lecture)return;const u=new SpeechSynthesisUtterance(lines[i++]),v=french().find(x=>x.voiceURI===pick.value);u.lang=v?.lang||'fr-FR';if(v)u.voice=v;u.rate=.85;u.onend=next;u.onerror=e=>{if(run===lecture)state.textContent='La voix n’a pas démarré.'};synth.speak(u)};
+   const wait=breath;breath=0;wait?setTimeout(say,wait):say()};
+  state.textContent=name+'…';next()};
+ return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 81'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
- el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 82'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
