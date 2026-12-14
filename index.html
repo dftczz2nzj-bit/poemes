@@ -75,7 +75,7 @@ nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;p
 .v{display:block}.gap{display:block;height:.875em}.epigraphe{font-style:italic;font-size:.88em}.prose{text-align:justify;-webkit-hyphens:auto;hyphens:auto}
 .poem .titre{display:block;text-align:center;font-weight:400;font-variant-caps:small-caps;text-transform:lowercase;letter-spacing:0}.poem .titre *{font-weight:inherit}.poem .titre::first-letter{text-transform:uppercase}.poem .titre.num{text-transform:none;font-variant-caps:normal}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}[dir=rtl] .v.long{text-align-last:left}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
-mark{background:none;color:inherit;border-bottom:2px solid var(--ac)}mark.autre{background:rgba(200,160,90,.22)}.annot{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:.82rem;line-height:1.4;border-left:2px solid var(--ac);padding:2px 0 2px 10px;margin:4px 0 8px;color:var(--mu)}.annot b{color:var(--ac)}.champs{margin:4px 0 10px}.champ{border-bottom:1px solid var(--ln);font-size:.88rem}.champ summary{display:flex;gap:8px;align-items:baseline;padding:8px 0;list-style:none}.champ summary::-webkit-details-marker{display:none}.champ b{color:var(--ac);font-weight:600;flex:none}.champ span{flex:1;min-width:0;color:var(--fg)}.champ summary i{flex:none;width:1.3em;height:1.3em;border:1px solid var(--ln);border-radius:50%;text-align:center;font:italic .8rem/1.3em var(--serif);color:var(--mu)}.champ[open] summary i{border-color:var(--ac);color:var(--ac)}.champ p{margin:0 0 10px;color:var(--mu)}.annote .nt{text-decoration:underline;text-decoration-color:var(--ac);text-decoration-thickness:1px;text-underline-offset:.22em}.annote .acc{position:relative;color:var(--ac)}.annote .acc::after{content:"´";position:absolute;left:0;right:0;top:0;text-align:center;line-height:1;pointer-events:none}.cite{margin:10px 0 16px}.cite h3{font-size:1rem;margin:8px 0}.cite p{font-size:.92rem;white-space:pre-line}
+mark{background:none;color:inherit;border-bottom:2px solid var(--ac)}mark.autre{background:rgba(200,160,90,.22)}.annot{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:.82rem;line-height:1.4;border-left:2px solid var(--ac);padding:2px 0 2px 10px;margin:4px 0 8px;color:var(--mu)}.annot b{color:var(--ac)}.g-dierese{--g:#7fb8d0}.g-figure{--g:#d9b36c}.g-sens{--g:#9fc48a}.g-allusion{--g:#c79bdc}.g-langue{--g:#e58b74}.g-contexte{--g:#a9a29a}.g-edition{--g:#ede6da}.annot[class*=g-]{border-left-color:var(--g)}.annot[class*=g-] b{color:var(--g)}.annote .nt[class*=g-]{text-decoration-color:var(--g)}.annote .nt.g-dierese{text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:.36em}.legende{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--mu)}.legende span::before{content:'';display:inline-block;width:3px;height:.9em;margin-right:6px;vertical-align:-.1em;background:var(--g)}.champs{margin:4px 0 10px}.champ{border-bottom:1px solid var(--ln);font-size:.88rem}.champ summary{display:flex;gap:8px;align-items:baseline;padding:8px 0;list-style:none}.champ summary::-webkit-details-marker{display:none}.champ b{color:var(--ac);font-weight:600;flex:none}.champ span{flex:1;min-width:0;color:var(--fg)}.champ summary i{flex:none;width:1.3em;height:1.3em;border:1px solid var(--ln);border-radius:50%;text-align:center;font:italic .8rem/1.3em var(--serif);color:var(--mu)}.champ[open] summary i{border-color:var(--ac);color:var(--ac)}.champ p{margin:0 0 10px;color:var(--mu)}.annote .nt{text-decoration:underline;text-decoration-color:var(--ac);text-decoration-thickness:1px;text-underline-offset:.22em}.annote .acc{position:relative;color:var(--ac)}.annote .acc::after{content:"´";position:absolute;left:0;right:0;top:0;text-align:center;line-height:1;pointer-events:none}.cite{margin:10px 0 16px}.cite h3{font-size:1rem;margin:8px 0}.cite p{font-size:.92rem;white-space:pre-line}
 .appris .av{margin:0 0 .3em}.appris .morceau{margin-bottom:1em}.appris .cache{width:100%;text-align:left;font:inherit;font-size:.9rem;color:var(--mu);padding:6px 12px}.appris .cache.vu{color:inherit;font-size:1em;background:none;border-color:transparent;padding:0}.ini{border-bottom:1px solid var(--ln)}.niveaux{flex-wrap:wrap}
 .forme{margin-top:14px}.forme summary{font-size:.9rem}.forme dl{margin:4px 0;font-size:.9rem}.forme dt{color:var(--ac);margin-top:8px}.forme dd{margin:0}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
@@ -775,7 +775,7 @@ const audioTitles=async name=>(await audioTracks(name)).map(t=>t.name);
 const VOY='aeiouyàâäéèêëîïôöùûüœæ',estV=c=>!!c&&VOY.includes(c);
 const ENT=new Set('vent souvent cent dent lent argent accent serpent torrent présent absent ardent content couvent parent prudent puissant talent évent orient occident innocent violent insolent transparent firmament'.split(' '));
 const ASPIRE=/^(hach|haie|haill|hain|haï|hal[eo]|halt|hameau|hamp|hanch|hant|harass|harc|hard|harp|hasard|hât|haus|haut|hav|héraut|hériss|hern|héros$|hêtre|heurt|hibou|hid|hiérar|hoch|holl|hont|hor[ds]|hou|hu[eé]|huch|huit|hum[eé]|hurl|hutt)/;
-function syllMot(w){let s=w.replace(/qu/g,'q').replace(/gu(?=[eéèêiy])/g,'g').replace(/ge(?=[aoâô])/g,'j').replace(/([aeiouyàâéèêëîïôûù])y(?=[aeiouyàâéèêëîïôûù])/g,'$1i y').replace(/ /g,'');
+function syllMot(w){let s=w.replace(/^pays/,'païs').replace(/qu/g,'q').replace(/gu(?=[eéèêiy])/g,'g').replace(/ge(?=[aoâô])/g,'j').replace(/([aeiouyàâéèêëîïôûù])y(?=[aeiouyàâéèêëîïôûù])/g,'$1i y').replace(/ /g,'');
  let muet=null;const aussi=r=>new RegExp('['+VOY+']').test(s.replace(r,''));
  if(/e$/.test(s)&&aussi(/e$/))muet='e';else if(/es$/.test(s)&&aussi(/es$/))muet='es';else if(/ent$/.test(s)&&aussi(/ent$/)&&!/(ment|scent)$/.test(s)&&!ENT.has(w))muet='es';
  if(/aient$/.test(s))s=s.replace(/aient$/,'ai'),muet=null;else if(muet)s=s.replace(/e(s|nt)?$/,'');
@@ -1647,6 +1647,7 @@ async function surLePoeme(item,zone,live){const wait=el('p',{class:'mu'},'Recher
  zone.append(el('p',{class:'mu'},'Chercher plus loin : ',ext('https://scholar.google.com/scholar?q='+q,'Google Scholar'),' · ',ext('https://www.persee.fr/search?ta=article&q='+q,'Persée'),' · ',ext('https://gallica.bnf.fr/services/engine/search/sru?operation=searchRetrieve&query='+encodeURIComponent(`gallica all "${nomPoeme(item)} ${lastName(item.a)}"`),'Gallica')))}
 /* ---- annotations : posées sur le poème tel qu'il est, sans rien déplacer ---- */
 const AIDE={
+ 'Diérèse':'Deux voyelles voisines, dites d’ordinaire en une syllabe, en font ici deux pour que le vers ait son compte (cru-el, curi-osité). Les mots signalés sont les plus probables.',
  'Forme':'Le type de poème ou de strophe, reconnu au nombre de vers, à leur groupement et à la disposition des rimes.',
  'Mètre':'La mesure du vers. En français, espagnol et italien on compte des syllabes ; en anglais, on compte surtout les accents, groupés en « pieds ».',
  'Rimes':'La façon dont les sons de fin de vers se répondent.',
@@ -1696,6 +1697,11 @@ const TERMES=[
  [/vers mêlés/i,'Des mètres réguliers de longueurs différentes.'],[/vers libres/i,'Des vers sans mesure fixe.'],
  [/embrassées/i,'Rimes embrassées : ABBA.'],[/croisées/i,'Rimes croisées : ABAB.'],[/plates/i,'Rimes plates, ou suivies : AABB.'],
  [/vers pairs/i,'Seuls le deuxième et le quatrième vers de chaque groupe riment.']];
+const COULEURS={'Diérèse':'g-dierese','Figure':'g-figure','Sens':'g-sens','Allusion':'g-allusion','Autre langue':'g-langue','Contexte':'g-contexte','Note de l’édition':'g-edition'};
+/* parmi les mots qui peuvent s'allonger, ceux où l'usage le fait le plus souvent, juste assez pour avoir le compte */
+function dierese(line,manque){const rang=w=>/tion|sion|ieu|io|ia/.test(w)?3:/u[aeéè]/.test(w.replace(/qu|gu/g,'q'))&&!/ou[aeéè]/.test(w)?2:/ou[aeéè]/.test(w)?1:0;
+ const c=(line.match(/\p{L}+/gu)||[]).map(w=>{const x=w.toLowerCase(),[a,b]=syllMot(x);return{w,gain:b-a,r:rang(x)}}).filter(x=>x.gain>0).sort((a,b)=>b.r-a.r);
+ const out=[];let pris=0,seuil=-1;for(const x of c){if(pris>=manque&&x.r<seuil)break;out.push(x.w);pris+=x.gain;seuil=x.r}return out}
 const champ=(k,v)=>el('details',{class:'champ'},el('summary',{},el('b',{},k),el('span',{},v),el('i',{},'i')),
  el('p',{},[AIDE[k],...(['Forme','Mètre','Rimes','Rythme'].includes(k)?TERMES.filter(([re])=>re.test(v)).map(x=>x[1]):[])].filter(Boolean).join(' ')));
 let annotesDe='';
@@ -1735,12 +1741,14 @@ function annotations(item,text,live){const dessus=el('div'),dessous=el('div'),k=
     if(j>=0){ou=j+1;f.el=unites[j];f.el.dataset.n=i;
      if(en){const x=scander(f.el.textContent,pied);f.temps=x.temps.length;entourer(f.el,x.temps.map(t=>x.syll[t].pos).filter(Boolean),'acc')}}
     /* diérèse : le vers n'a son compte qu'en détachant deux voyelles */
-    if(item.l==='fr'&&+f.syl>syllVers(line)[0]){const w=(line.match(/\p{L}+/gu)||[]).filter(x=>{const[a,b]=syllMot(x.toLowerCase());return b>a});
-     if(w.length){f.notes.push(['Diérèse',`probable sur « ${w.join(' », « ')} » : deux voyelles se disent en deux syllabes.`]);w.forEach(x=>f.el&&souligner(f.el,x))}}
-    if(refs[i]?.length&&f.el)souligner(f.el,line);
+    const manque=item.l==='fr'?+f.syl-syllVers(line)[0]:0;
+    if(manque>0){const w=dierese(line,manque);if(w.length){f.notes.push(['Diérèse',`sur « ${w.join(' », « ')} »`]);w.forEach(x=>f.el&&souligner(f.el,x,'Diérèse'))}}
+    if(refs[i]?.length&&f.el)souligner(f.el,line,'Note de l’édition');
     return f});
-   const ensemble=el('div');
-   dessus.replaceChildren(el('div',{class:'champs'},...champs.filter(c=>c[1]).map(([c,v])=>champ(c,v))),ensemble,etat,
+   const nd=fiches.filter(f=>f.notes.some(n=>n[0]==='Diérèse')).length;if(nd)champs.push(['Diérèse',`${nd} vers`]);
+   const ensemble=el('div'),legende=el('p',{class:'legende'});
+   const legender=()=>legende.replaceChildren(...Object.entries(COULEURS).filter(([g])=>fiches.some(f=>f.notes.some(n=>n[0]===g))).map(([g,c])=>el('span',{class:c},g)));legender();
+   dessus.replaceChildren(el('div',{class:'champs'},...champs.filter(c=>c[1]).map(([c,v])=>champ(c,v))),ensemble,etat,legende,
     el('p',{class:'mu'},'Touchez un vers pour ses syllabes, sa rime et ses notes.'+(en?' Les accents sont calculés : une lecture possible, pas la seule.':'')));
    surLePoeme(item,dessous,encore).catch(()=>{});
    if(!geminiKey()){etat.textContent='Pour les notes sur le sens et les passages en langue étrangère, ajoutez une clé Gemini dans les réglages.';return}
@@ -1748,21 +1756,21 @@ function annotations(item,text,live){const dessus=el('div'),dessous=el('div'),k=
     try{const g=await notesProf(item,vers);if(!encore())return;
      etat.textContent='Les passages soulignés ont une note. Les notes viennent de Gemini : à vérifier.';
      if(g.ensemble){const c=champ('Vue d’ensemble','');c.querySelector('p').textContent=g.ensemble;c.open=true;ensemble.replaceChildren(c)}
-     g.notes.forEach(y=>{const f=fiches[y.vers-1];if(!f)return;f.notes.push([GENRES[y.genre]||'Note',y]);if(f.el)souligner(f.el,y.extrait)})}
+     g.notes.forEach(y=>{const f=fiches[y.vers-1];if(!f)return;const g_=GENRES[y.genre]||'Note';f.notes.push([g_,y]);if(f.el)souligner(f.el,y.extrait,g_)});legender()}
     catch(e){etat.replaceChildren('Notes de Gemini indisponibles : '+e.message+'. ',btn('Réessayer',demander))}};
    await demander()}
   catch(e){if(encore())etat.textContent='Annotations indisponibles : '+e.message}}
  return{bouton,dessus,dessous,basculer,fermer,toucher(e){const u=e.target.closest('[data-n]');
    if(u&&text.classList.contains('annote')&&getSelection().isCollapsed)fiche(fiches[u.dataset.n])}}}
-function souligner(u,extrait){const flat=t=>t.replace(/’/g,"'").replace(/\s/g,' ').toLowerCase(),i=flat(u.textContent).indexOf(flat(String(extrait)));
- if(i>=0)entourer(u,[[i,i+String(extrait).length]],'nt')}
+function souligner(u,extrait,genre){const flat=t=>t.replace(/’/g,"'").replace(/\s/g,' ').toLowerCase(),i=flat(u.textContent).indexOf(flat(String(extrait)));
+ if(i>=0)entourer(u,[[i,i+String(extrait).length]],'nt '+(COULEURS[genre]||''))}
 /* la fiche d'un vers, en bas de l'écran */
 function fiche(f){if(!f)return;const sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Notes sur ce vers'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
  veil.onclick=e=>e.target===veil&&close();
  const mesure=[`vers ${f.i+1}`,f.syl&&`${f.syl} syllabes`,f.temps&&`${f.temps} accents`,f.rime&&`rime ${f.rime}`].filter(Boolean).join(' · ');
  sheet.append(el('p',{class:'quote'},f.line),el('p',{class:'mu'},mesure),...f.notes.map(([genre,y])=>{
-  if(typeof y==='string')return el('div',{class:'annot'},el('b',{},genre),' '+y);
-  const note=el('div',{class:'annot'},el('b',{},genre),` « ${y.extrait} » : `,y.traduction&&y.genre==='langue'?el('i',{},`« ${y.traduction} ». `):'',y.note);
+  if(typeof y==='string')return el('div',{class:'annot '+(COULEURS[genre]||'')},el('b',{},genre),' '+y);
+  const note=el('div',{class:'annot '+(COULEURS[genre]||'')},el('b',{},genre),` « ${y.extrait} » : `,y.traduction&&y.genre==='langue'?el('i',{},`« ${y.traduction} ». `):'',y.note);
   if(y.source_titre&&y.source_auteur){const voir=el('button',{class:'lnk'},`${y.source_titre}, ${y.source_auteur}`);
    voir.onclick=async()=>{voir.disabled=true;const hit=await onWikisource({title:y.source_titre,author:y.source_auteur,language:y.source_langue}).catch(()=>null);voir.disabled=false;
     if(hit){close();show(poem({l:hit.l,t:hit.t,a:hit.a,c:hit.t}))}else voir.replaceWith(`${y.source_titre}, ${y.source_auteur} (introuvable sur Wikisource)`)};
@@ -1970,7 +1978,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 90'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 91'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
