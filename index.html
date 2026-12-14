@@ -1543,6 +1543,7 @@ const learn=item=>async(box,live)=>{const k=key(item);S.learn??={};
  box.append(el('h1',{},titled(short(item.t),item.a)[0]));
  if(!parts.length){box.append(el('p',{},'Ce texte ne se découpe pas en vers.'));return}
  const e=S.learn[k]??={l:item.l,t:item.t,a:item.a,c:item.c,u:0,lv:0,chain:false};e.u=Math.min(e.u,parts.length-1);
+ e.seen=today();save();
  const go=()=>{save();draw()};
  const review=e.due!==undefined,from=review||e.chain?0:e.u,to=review?parts.length-1:e.u;
  box.append(el('p',{class:'mu'},review?(e.due<=today()?'Rappel du jour : récitez le poème entier.':`Poème appris. Prochain rappel dans ${e.due-today()} jour${e.due-today()>1?'s':''}.`)
@@ -1561,6 +1562,12 @@ const learn=item=>async(box,live)=>{const k=key(item);S.learn??={};
 /* les poèmes en cours, ceux du jour d'abord */
 function apprentissages(){const all=Object.values(S.learn||{}).sort((x,y)=>(x.due??today())-(y.due??today()));if(!all.length)return[];
  return[el('h2',{},'Par cœur'),...all.map(e=>row(short(e.t),`${e.a} · `+(e.due===undefined?'en cours':e.due<=today()?'à réciter aujourd’hui':`rappel dans ${e.due-today()} j`),()=>show(learn({l:e.l,t:e.t,a:e.a,c:e.c}))))]}
+/* au démarrage : un poème à réciter s'ouvre de lui-même, une fois par jour au plus */
+function rappeler(){if(stack.length!==1)return;const now=today();
+ try{if(+localStorage.getItem('rappel')===now)return}catch(e){return}
+ const e=Object.values(S.learn||{}).filter(x=>x.due!==undefined?x.due<=now:now-(x.seen??now)>=3).sort((x,y)=>(x.seen??0)-(y.seen??0))[0];
+ if(!e)return;try{localStorage.setItem('rappel',now)}catch(x){return}
+ show(learn({l:e.l,t:e.t,a:e.a,c:e.c}))}
 const lists=box=>{box.append(el('h1',{},'Mes listes'));
  box.append(...apprentissages());
  const every=Object.values(S.lists).flat();if(every.length){const u=[...new Map(every.map(i=>[key(i),i])).values()];box.append(el('div',{class:'bar'},btn('Un poème au hasard',()=>lucky(()=>poemsOnly(u).length?poem(fresh(poemsOnly(u),key)):null),'p')))}
@@ -1713,11 +1720,14 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 83'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 84'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
 document.querySelector('nav button').click();
+rappeler();
+/* l'application reste souvent ouverte en arrière-plan : on regarde aussi au retour */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)rappeler()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.robotReady=robotSoon;robotSoon();
 /* les images déjà choisies et les portraits sont mis de côté, un par un, sans attendre qu'on rouvre leur page */
