@@ -1,4 +1,4 @@
-const C='poemes-v80', F=['./','index.html','manifest.webmanifest','icone.png','garamond.woff2','garamond-italique.woff2'];
+const C='poemes-v81', F=['./','index.html','manifest.webmanifest','icone.png','garamond.woff2','garamond-italique.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 /* tableaux et portraits : gardés d'une version à l'autre, pour les voir hors connexion */
@@ -11,5 +11,5 @@ async function kept(req){const c=await caches.open(IMG),hit=await c.match(req.ur
  return r;}
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);
  if(e.request.method==='GET'&&picture(u))return e.respondWith(kept(e.request));
- if(e.request.method!=='GET'||u.origin!==location.origin)return;
+ if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('/anglais.txt'))return;
  e.respondWith(fetch(e.request.url,{cache:'no-cache'}).then(r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));}return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true})));});
