@@ -75,8 +75,7 @@ nav button{flex:1;border:0;background:none;color:var(--mu);font-size:0.8235rem;p
 .v{display:block}.gap{display:block;height:.875em}.epigraphe{font-style:italic;font-size:.88em}.prose{text-align:justify;-webkit-hyphens:auto;hyphens:auto}
 .poem .titre{display:block;text-align:center;font-weight:400;font-variant-caps:small-caps;text-transform:lowercase;letter-spacing:0}.poem .titre *{font-weight:inherit}.poem .titre::first-letter{text-transform:uppercase}.poem .titre.num{text-transform:none;font-variant-caps:normal}.poem p,.poem dl{margin:0}.v.long{text-align-last:right}[dir=rtl] .v.long{text-align-last:left}
 .w.h{color:transparent;border-bottom:2px solid var(--mu)}audio{width:100%}a{color:var(--ac)}.mu{color:var(--mu);font-size:0.8824rem}
-mark{background:none;color:inherit;border-bottom:2px solid var(--ac)}mark.autre{background:rgba(200,160,90,.22)}.annot{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:.82rem;line-height:1.4;border-left:2px solid var(--ac);padding:2px 0 2px 10px;margin:4px 0 8px;color:var(--mu)}.annot b{color:var(--ac)}.annote .av{margin:0 0 .25em}.annote .morceau{margin-bottom:1em}.mq{font-size:.7rem;color:var(--mu);margin-left:8px;white-space:nowrap}.marge dl{font-size:.85rem;margin:4px 0}.marge dt{color:var(--ac);margin-top:6px}.marge dd{margin:0}
-.scande .acc{position:relative;color:var(--ac)}.scande .acc::after{content:"´";position:absolute;left:0;right:0;top:-.55em;text-align:center;line-height:1;pointer-events:none}.cite{margin:10px 0 16px}.cite h3{font-size:1rem;margin:8px 0}.cite p{font-size:.92rem;white-space:pre-line}
+mark{background:none;color:inherit;border-bottom:2px solid var(--ac)}mark.autre{background:rgba(200,160,90,.22)}.annot{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:.82rem;line-height:1.4;border-left:2px solid var(--ac);padding:2px 0 2px 10px;margin:4px 0 8px;color:var(--mu)}.annot b{color:var(--ac)}.champs{margin:4px 0 10px}.champ{border-bottom:1px solid var(--ln);font-size:.88rem}.champ summary{display:flex;gap:8px;align-items:baseline;padding:8px 0;list-style:none}.champ summary::-webkit-details-marker{display:none}.champ b{color:var(--ac);font-weight:600;flex:none}.champ span{flex:1;min-width:0;color:var(--fg)}.champ summary i{flex:none;width:1.3em;height:1.3em;border:1px solid var(--ln);border-radius:50%;text-align:center;font:italic .8rem/1.3em var(--serif);color:var(--mu)}.champ[open] summary i{border-color:var(--ac);color:var(--ac)}.champ p{margin:0 0 10px;color:var(--mu)}.annote .nt{text-decoration:underline;text-decoration-color:var(--ac);text-decoration-thickness:1px;text-underline-offset:.22em}.annote .acc{position:relative;color:var(--ac)}.annote .acc::after{content:"´";position:absolute;left:0;right:0;top:0;text-align:center;line-height:1;pointer-events:none}.cite{margin:10px 0 16px}.cite h3{font-size:1rem;margin:8px 0}.cite p{font-size:.92rem;white-space:pre-line}
 .appris .av{margin:0 0 .3em}.appris .morceau{margin-bottom:1em}.appris .cache{width:100%;text-align:left;font:inherit;font-size:.9rem;color:var(--mu);padding:6px 12px}.appris .cache.vu{color:inherit;font-size:1em;background:none;border-color:transparent;padding:0}.ini{border-bottom:1px solid var(--ln)}.niveaux{flex-wrap:wrap}
 .forme{margin-top:14px}.forme summary{font-size:.9rem}.forme dl{margin:4px 0;font-size:.9rem}.forme dt{color:var(--ac);margin-top:8px}.forme dd{margin:0}
 html{font-size:17px}input,select,textarea{font-size:max(16px,1rem)}
@@ -862,11 +861,6 @@ function noyauxEn(mot,m){const w=mot.toLowerCase(),g=[];
  for(let i=0;i<g.length&&g.length<m;i++){const[a,b]=g[i];if(b-a>1){g.splice(i,1,[a,a+1],[a+1,b]);i++}}
  while(g.length>m)g.pop();
  return g}
-/* pose les signes d'accent sur les caractères voulus, sans toucher aux surlignages */
-function accentuer(root,spans){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
- let off=0;nodes.forEach(node=>{const t=node.textContent,f=document.createDocumentFragment();let last=0;
-  spans.forEach(([a,b])=>{a-=off;b-=off;if(a<0||b>t.length||a<last)return;f.append(t.slice(last,a),el('span',{class:'acc'},t.slice(a,b)));last=b});
-  off+=t.length;if(!last)return;f.append(t.slice(last));node.replaceWith(f)})}
 /* ce que l'ensemble des vers apprend sur le rythme et les sons */
 function rythmeEn(vers,sc,pied){const out=[],n=vers.length,pct=x=>Math.round(x*100);
  const compte={};sc.forEach(x=>compte[x.temps.length]=(compte[x.temps.length]||0)+1);
@@ -1173,7 +1167,8 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
   const c=btn(d?'':(on?'✓ ':'+ ')+n,()=>{toggleList(n,item);draw()},[d?'ic':'',on?'p':''].join(' ').trim());
   if(d){c.innerHTML=svg(d,on&&n!=='À apprendre');c.setAttribute('aria-label',n);c.setAttribute('aria-pressed',String(on));c.title=n}chips.append(c)});
  let level=0;const names=['Apprendre par cœur','Masque : léger','Masque : moyen','Masque : total'];
- const mem=el('button',{class:'ic',onclick:()=>{level=(level+1)%4;show_();
+ let notes;
+ const mem=el('button',{class:'ic',onclick:()=>{level=(level+1)%4;show_();notes?.fermer();
   if(!text.querySelector('.w'))wrap(text);
   text.querySelectorAll('.w').forEach((w,i)=>w.classList.toggle('h',level===3||(level===2&&i%2===0)||(level===1&&i%5===2)))}});
  const show_=()=>{mem.innerHTML=svg(HIDE)+(level?`<sup>${level}</sup>`:'');mem.classList.toggle('p',!!level);mem.setAttribute('aria-label',names[level]);mem.title=names[level]};show_();
@@ -1182,9 +1177,11 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  const other=box.querySelector('.top .hasard');if(other){other.className='ic p hasard';other.innerHTML=svg(DICE);other.setAttribute('aria-label','Un autre au hasard');other.title='Un autre au hasard';chips.append(other)}
  chips.classList.add('line');
  stripTitle(text,[item.t,item.c]);
- text.onclick=e=>e.target.classList.contains('h')&&e.target.classList.remove('h');
- box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),text);if(['ar','fa'].includes(item.l))text.dir='rtl';layLines(text);stanzas(text);dress(text);hang();turner(box,text,item,seq,live);
- text.after(el('div',{class:'bar'},btn('Annoter',()=>show(annotate(item)),'p'),btn(S.learn?.[key(item)]?'Continuer à l’apprendre':'Apprendre ce poème',()=>show(learn(item)))));
+ notes=annotations(item,text,live);
+ text.onclick=e=>e.target.classList.contains('h')?e.target.classList.remove('h'):notes.toucher(e);
+ box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),el('div',{class:'bar'},notes.bouton),notes.dessus,text);if(['ar','fa'].includes(item.l))text.dir='rtl';layLines(text);stanzas(text);dress(text);hang();turner(box,text,item,seq,live);
+ text.after(el('div',{class:'bar'},btn(S.learn?.[key(item)]?'Continuer à l’apprendre':'Apprendre ce poème',()=>show(learn(item)))));
+ box.append(notes.dessous);if(annotesDe===key(item))notes.basculer(true);
  formeDe(item,html).then(save).catch(()=>{});if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
  if(live())box.append(tools(isPdb(item.t)||isPtr(item.t)||isPart(item.t)?el('div',{class:'bar'},ignoreBtn(item.a,item.l,[item.t])):kindBar(item.a,item.l,[item.t],'poem'),...(isPdb(item.t)||isPtr(item.t)||isPart(item.t)?[]:[el('div',{class:'bar'},splitBar(item))])));
@@ -1648,57 +1645,130 @@ async function surLePoeme(item,zone,live){const wait=el('p',{class:'mu'},'Recher
  if(!articles.length&&!auteur.length&&!textes.length)zone.append(el('p',{class:'mu'},'Rien trouvé sur Wikipédia ni sur Wikisource pour ce poème.'));
  const q=encodeURIComponent(`"${nomPoeme(item)}" ${item.a}`);
  zone.append(el('p',{class:'mu'},'Chercher plus loin : ',ext('https://scholar.google.com/scholar?q='+q,'Google Scholar'),' · ',ext('https://www.persee.fr/search?ta=article&q='+q,'Persée'),' · ',ext('https://gallica.bnf.fr/services/engine/search/sru?operation=searchRetrieve&query='+encodeURIComponent(`gallica all "${nomPoeme(item)} ${lastName(item.a)}"`),'Gallica')))}
-const annotate=item=>async(box,live)=>{const banner=S.art?.[key(item)]?.none?null:hero(box);
- const wait=el('p',{},'Chargement…');box.append(wait);
- const d=el('div');d.append(clean(new DOMParser().parseFromString(await poemHtml(item),'text/html').body));stripTitle(d,[item.t,item.c]);
- const edition=await notesEdition(item).catch(()=>null);if(item.l==='en')await dicoAnglais();if(!live())return;wait.remove();
- let st=edition?.st||strophesDe(d);const refs=[];
- st=st.map(s=>s.map(line=>{const ids=[...line.matchAll(/⟦(\d+)⟧/g)].map(m=>+m[1]);refs.push(ids);return line.replace(/⟦\d+⟧/g,'').replace(/\s+/g,' ').trim()}));
- const vers=st.flat(),r=analyse(st,item.l);
- box.append(el('h1',{},titled(short(item.t),item.a)[0]),el('p',{class:'mu'},item.a));
- if(banner){const an=+String(S.dates?.[key(item)]||year(item.c||item.t.split('/')[0])||year(item.t)||'').match(/1\d{3}|20\d\d/)?.[0];
-  artwork(box,banner,item,d.textContent,an||(byName(item.a).info?.b?byName(item.a).info.b+35:0),live)}
- if(!r){box.append(el('p',{},'Rien à annoter.'));return}
- const tete=el('div',{class:'marge'},el('p',{},el('b',{},[r.f,r.m,r.r].filter(Boolean).join(' · ')||'Forme libre')),el('dl',{},...r.d.filter(([k])=>!['Forme','Mètre','Rimes','Syllabes par vers'].includes(k)).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])));
- const etat=el('p',{class:'mu'}),ensemble=el('div');box.append(tete,ensemble,etat,el('p',{class:'mu'},'À droite de chaque vers : sa rime (lettre) et, quand le mètre est régulier ou connu, ses syllabes.'));
- /* rimes et syllabes en marge de chaque vers */
- let lettres=(r.s||'').replace(/ /g,'');
- /* poème long en strophes : les lettres des rimes recommencent à chaque strophe */
- if(!lettres&&item.l==='en'&&CMU&&st.length>1&&st.every(s=>s.length>1&&s.length<=14)){const par=st.map(s=>schema(s.map(v=>versEn(v).rime)));
-  lettres=[...par.join('')].join('');const c={};par.forEach(x=>c[x]=(c[x]||0)+1);const[sch,fois]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
-  if(fois>1)tete.querySelector('dl').append(el('dt',{},'Rimes d’une strophe'),el('dd',{},`${sch} (${fois} strophes sur ${st.length})`))}
- /* anglais : les accents de chaque vers */
- const en=item.l==='en'&&!!CMU&&r.f!=='Prose',pied=en?metreAnglais(vers.map(versEn)).pied:null,scan=[];
- if(en){const sc=vers.map(v=>scander(v,pied));tete.querySelector('dl').append(...rythmeEn(vers,sc,pied).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)]))}
- const poser=(x,i)=>{if(en&&scan[i])accentuer(x.words,scan[i])};
- const compte=(r.d.find(x=>x[0]==='Syllabes par vers')?.[1]||'').split(' ').filter(x=>+x);
- const lignes=[],text=el('div',{class:'poem annote'+(en?' scande':''),lang:item.l});let n=0;
- st.forEach(s=>{const bloc=el('div',{class:'morceau'});s.forEach(line=>{const i=n++,words=el('span',{},line.replace(/ (?=[!?;:»])/g,'\u00a0').replace(/« /g,'«\u00a0')),sous=el('div');
-   const marge=[compte[i],lettres[i]].filter(Boolean).join(' ');
-   bloc.append(el('p',{class:'av'},words,marge?el('small',{class:'mq'},marge):null),sous);lignes.push({words,sous,line:words.textContent});
-   if(en){const x=scander(words.textContent,pied);scan[i]=x.temps.map(t=>x.syll[t].pos).filter(Boolean);accentuer(words,scan[i])}
-   refs[i]?.forEach(id=>sous.append(el('div',{class:'annot'},el('b',{},'Note de l’édition'),' '+edition.notes[id-1])));
-   /* diérèse : le vers n'a son compte qu'en détachant deux voyelles */
-   if(item.l==='fr'&&+compte[i]>syllVers(line)[0]){const w=(line.match(/[\p{L}]+/gu)||[]).filter(x=>{const[a,b]=syllMot(x.toLowerCase());return b>a});
-    if(w.length)sous.append(el('div',{class:'annot'},el('b',{},'Diérèse'),` probable sur « ${w.join(' », « ')} » : deux voyelles se disent en deux syllabes.`))}});
-  text.append(bloc)});
- if(en){const b=btn('Masquer les accents',()=>{b.textContent=text.classList.toggle('scande')?'Masquer les accents':'Montrer les accents'});
-  box.append(el('p',{class:'mu'},'Accents calculés d’après la prononciation des mots et la régularité du vers : une lecture possible, pas la seule.'),b)}
- const sur=el('div');box.append(text,sur);surLePoeme(item,sur,live).catch(()=>{});
- if(!geminiKey()){etat.textContent='Pour les notes sur le sens, les allusions et les passages en langue étrangère, ajoutez une clé Gemini dans les réglages.';return}
- const demander=async()=>{etat.textContent='Annotation en cours…';
-  try{const g=await notesProf(item,vers);if(!live())return;
-   etat.textContent='Les notes sur le sens et les sources viennent de Gemini : à vérifier.';
-   if(g.ensemble)ensemble.replaceChildren(el('div',{class:'annot'},el('b',{},'Vue d’ensemble'),' '+g.ensemble));
-   lignes.forEach((x,i)=>{const mine=g.notes.filter(y=>+y.vers===i+1);if(!mine.length)return;x.words.replaceChildren(...marquer(x.line,mine));poser(x,i);
-    mine.forEach(y=>{const note=el('div',{class:'annot'},el('b',{},GENRES[y.genre]||'Note'),` « ${y.extrait} » : `,y.traduction&&y.genre==='langue'?el('i',{},`« ${y.traduction} ». `):'',y.note);
-     if(y.source_titre&&y.source_auteur){const voir=el('button',{class:'lnk'},`${y.source_titre}, ${y.source_auteur}`);
-      voir.onclick=async()=>{voir.disabled=true;const hit=await onWikisource({title:y.source_titre,author:y.source_auteur,language:y.source_langue}).catch(()=>null);voir.disabled=false;
-       if(hit)show(poem({l:hit.l,t:hit.t,a:hit.a,c:hit.t}));else voir.replaceWith(`${y.source_titre}, ${y.source_auteur} (introuvable sur Wikisource)`)};
-      note.append(el('br'),'Source : ',voir)}
-     x.sous.append(note)})})}
-  catch(e){etat.replaceChildren('Notes de Gemini indisponibles : '+e.message+'. ',btn('Réessayer',demander))}};
- demander()};
+/* ---- annotations : posées sur le poème tel qu'il est, sans rien déplacer ---- */
+const AIDE={
+ 'Forme':'Le type de poème ou de strophe, reconnu au nombre de vers, à leur groupement et à la disposition des rimes.',
+ 'Mètre':'La mesure du vers. En français, espagnol et italien on compte des syllabes ; en anglais, on compte surtout les accents, groupés en « pieds ».',
+ 'Rimes':'La façon dont les sons de fin de vers se répondent.',
+ 'Longueur':'Le nombre de vers, puis le nombre de vers de chaque strophe.',
+ 'Schéma':'Chaque lettre désigne un son de rime : deux vers qui portent la même lettre riment. Un espace sépare les strophes.',
+ 'Rimes d’une strophe':'La disposition la plus fréquente des rimes à l’intérieur d’une strophe. La même lettre signale deux vers qui riment.',
+ 'Césure':'La coupe au milieu de l’alexandrin, qui le partage en deux moitiés de six syllabes (les hémistiches). Le pourcentage dit combien de vers la respectent ; les autres l’enjambent ou la déplacent.',
+ 'Genre des rimes':'En français classique, une rime est féminine si le mot finit par un « e » muet (rose, belle), masculine sinon. La règle veut qu’on les alterne.',
+ 'Richesse (estimée)':'Le nombre de sons communs à la rime : un seul, elle est pauvre (ami, parti) ; deux, suffisante (mort, port) ; trois ou plus, riche (cheval, rival). Calculée d’après l’orthographe, donc approximative.',
+ 'Type de rime':'Consonante : voyelles et consonnes se répètent à partir du dernier accent. Assonante : seules les voyelles se répètent.',
+ 'Fins de vers':'Un vers est « grave » quand l’accent tombe sur l’avant-dernière syllabe, cas ordinaire en espagnol et en italien.',
+ 'Rythme':'L’alternance des syllabes accentuées et non accentuées. Le pourcentage mesure combien d’accents tombent là où le mètre les attend.',
+ 'Accents par vers':'Le nombre de temps forts qu’on entend dans chaque vers. Sur le poème, la voyelle de chaque temps fort est dorée et surmontée d’un accent.',
+ 'Allure':'Ce qui sépare deux temps forts. Une syllabe à chaque fois donne un pas régulier ; deux syllabes, un pas plus sautillant.',
+ 'Attaques sur l’accent':'Dans un vers ïambique, on attend une syllabe faible puis une forte. Commencer par la forte (une « inversion ») met le premier mot en relief.',
+ 'Fins féminines':'Le vers se prolonge d’une syllabe sans accent après le dernier temps fort, ce qui adoucit sa chute.',
+ 'Allitérations':'La répétition d’un même son de consonne au début des mots accentués d’un vers.',
+ 'Anaphore':'La répétition du même mot en tête de plusieurs vers de suite.',
+ 'Anaphores':'La répétition des mêmes mots en tête de plusieurs vers.',
+ 'Vers répété':'Un vers qui revient à l’identique, comme un refrain.',
+ 'Refrains':'Des vers qui reviennent à l’identique.',
+ 'Enjambements possibles':'La phrase déborde d’un vers sur le suivant. On les repère ici à l’absence de ponctuation en fin de vers : c’est un indice, pas une preuve.'};
+const TERMES=[
+ [/shakespearien/i,'Le sonnet shakespearien : trois quatrains à rimes croisées et un distique final, ABAB CDCD EFEF GG.'],
+ [/pétrarquiste/i,'Le sonnet pétrarquiste : huit vers sur deux rimes embrassées, puis six vers.'],
+ [/^sonnet/i,'Un sonnet : quatorze vers, le plus souvent deux quatrains puis deux tercets.'],
+ [/villanelle/i,'Dix-neuf vers sur deux rimes, avec deux vers qui reviennent en refrain.'],
+ [/pantoum/i,'Des quatrains où le deuxième et le quatrième vers reviennent en premier et troisième dans la strophe suivante.'],
+ [/ballade/i,'Trois strophes et un envoi plus court, qui finissent par le même vers.'],
+ [/rondeau/i,'Un poème bref sur deux rimes, où les premiers mots reviennent en refrain.'],
+ [/terza rima/i,'Des tercets enchaînés, ABA BCB CDC, la forme de la Divine Comédie.'],
+ [/ottava/i,'Des strophes de huit vers, ABABABCC.'],
+ [/limerick/i,'Cinq vers comiques, rimés AABBA.'],
+ [/décima/i,'Dix octosyllabes, rimés ABBAACCDDC.'],
+ [/^lira/i,'Cinq vers de 7 et 11 syllabes, rimés ABABB.'],
+ [/romance/i,'Des octosyllabes dont les vers pairs partagent la même assonance.'],
+ [/spensér/i,'La strophe de Spenser : huit pentamètres et un vers plus long.'],
+ [/vers blancs/i,'Des vers mesurés mais sans rimes.'],
+ [/distique/i,'Un distique est un groupe de deux vers.'],[/tercet/i,'Un tercet a trois vers.'],[/quatrain/i,'Un quatrain a quatre vers.'],
+ [/quintil/i,'Un quintil a cinq vers.'],[/sizain/i,'Un sizain a six vers.'],[/septain/i,'Un septain a sept vers.'],[/huitain/i,'Un huitain a huit vers.'],[/neuvain/i,'Un neuvain a neuf vers.'],[/dizain/i,'Un dizain a dix vers.'],
+ [/prose/i,'Un texte sans découpage en vers.'],
+ [/alexandrin/i,'L’alexandrin compte douze syllabes.'],[/octosyllabe/i,'L’octosyllabe compte huit syllabes.'],[/décasyllabe/i,'Le décasyllabe compte dix syllabes.'],
+ [/hendécasyllabe/i,'Onze syllabes, le grand vers italien et espagnol.'],
+ [/mètre commun/i,'La mesure des ballades et des hymnes anglais : un vers de quatre accents puis un de trois.'],
+ [/pentamètre/i,'Pentamètre : cinq pieds, donc cinq accents.'],[/tétramètre/i,'Tétramètre : quatre pieds.'],[/trimètre/i,'Trimètre : trois pieds.'],
+ [/ïambi|iambi/i,'L’ïambe est un pied faible-fort (a-BOUT).'],[/trocha/i,'Le trochée est un pied fort-faible (GAR-den).'],[/anapest/i,'L’anapeste est un pied faible-faible-fort.'],[/dactyl/i,'Le dactyle est un pied fort-faible-faible.'],
+ [/vers mêlés/i,'Des mètres réguliers de longueurs différentes.'],[/vers libres/i,'Des vers sans mesure fixe.'],
+ [/embrassées/i,'Rimes embrassées : ABBA.'],[/croisées/i,'Rimes croisées : ABAB.'],[/plates/i,'Rimes plates, ou suivies : AABB.'],
+ [/vers pairs/i,'Seuls le deuxième et le quatrième vers de chaque groupe riment.']];
+const champ=(k,v)=>el('details',{class:'champ'},el('summary',{},el('b',{},k),el('span',{},v),el('i',{},'i')),
+ el('p',{},[AIDE[k],...(['Forme','Mètre','Rimes','Rythme'].includes(k)?TERMES.filter(([re])=>re.test(v)).map(x=>x[1]):[])].filter(Boolean).join(' ')));
+let annotesDe='';
+/* entoure les caractères [début, fin] sans toucher à la mise en forme */
+function entourer(root,spans,cls){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+ let off=0;nodes.forEach(node=>{const t=node.textContent,f=document.createDocumentFragment();let last=0;
+  spans.forEach(([a,b])=>{a=Math.max(0,a-off);b=Math.min(t.length,b-off);if(a>=b||a<last)return;f.append(t.slice(last,a),el('span',{class:cls},t.slice(a,b)));last=b});
+  off+=t.length;if(!last)return;f.append(t.slice(last));node.replaceWith(f)})}
+const oter=text=>{text.classList.remove('annote');text.querySelectorAll('.acc,.nt').forEach(x=>x.replaceWith(...x.childNodes));text.normalize();
+ text.querySelectorAll('[data-n]').forEach(x=>delete x.dataset.n)};
+function annotations(item,text,live){const dessus=el('div'),dessous=el('div'),k=key(item);let tour=0,fiches=[];
+ const bouton=btn('Afficher les annotations',()=>basculer(!text.classList.contains('annote')),'p');
+ const fermer=()=>{tour++;annotesDe='';oter(text);dessus.replaceChildren();dessous.replaceChildren();bouton.textContent='Afficher les annotations'};
+ async function basculer(on){if(!on)return fermer();const moi=++tour,encore=()=>live()&&moi===tour;
+  annotesDe=k;text.classList.add('annote');bouton.textContent='Masquer les annotations';
+  const etat=el('p',{class:'mu'},'Annotation en cours…');dessus.replaceChildren(etat);
+  try{
+   const d=el('div');d.append(clean(new DOMParser().parseFromString(await poemHtml(item),'text/html').body));stripTitle(d,[item.t,item.c]);
+   const edition=await notesEdition(item).catch(()=>null);if(item.l==='en')await dicoAnglais();if(!encore())return;
+   let st=edition?.st||strophesDe(d);const refs=[];
+   st=st.map(x=>x.map(line=>{refs.push([...line.matchAll(/⟦(\d+)⟧/g)].map(m=>+m[1]));return line.replace(/⟦\d+⟧/g,'').replace(/\s+/g,' ').trim()}));
+   const vers=st.flat(),r=analyse(st,item.l);if(!r){etat.textContent='Rien à annoter.';return}
+   const en=item.l==='en'&&!!CMU&&r.f!=='Prose',pied=en?metreAnglais(vers.map(versEn)).pied:null;
+   let lettres=(r.s||'').replace(/ /g,'');const champs=[['Forme',r.f],['Mètre',r.m&&r.m[0].toUpperCase()+r.m.slice(1)],['Rimes',r.r&&r.r[0].toUpperCase()+r.r.slice(1)]];
+   champs.push(...r.d.filter(([c])=>!['Forme','Mètre','Rimes','Syllabes par vers',...(en?['Anaphore','Vers répété']:[])].includes(c)));
+   /* poème long en strophes : les lettres des rimes recommencent à chaque strophe */
+   if(!lettres&&en&&st.length>1&&st.every(x=>x.length>1&&x.length<=14)){const par=st.map(x=>schema(x.map(v=>versEn(v).rime)));lettres=par.join('');
+    const c={};par.forEach(x=>c[x]=(c[x]||0)+1);const[sch,fois]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
+    if(fois>1)champs.push(['Rimes d’une strophe',`${sch} (${fois} strophes sur ${st.length})`])}
+   if(en)champs.push(...rythmeEn(vers,vers.map(v=>scander(v,pied)),pied));
+   const compte=(r.d.find(x=>x[0]==='Syllabes par vers')?.[1]||'').split(' ').filter(x=>+x);
+   /* retrouver chaque vers dans le poème affiché */
+   const unite='.v,p,div,dd,li,center',serre=t=>t.replace(/\s+/g,'');
+   const unites=[...text.querySelectorAll(unite)].filter(x=>!x.querySelector(unite));let ou=0;
+   fiches=vers.map((line,i)=>{const j=unites.findIndex((x,j)=>j>=ou&&serre(x.textContent)===serre(line));
+    const f={i,line,syl:compte[i],rime:lettres[i],notes:(refs[i]||[]).map(id=>['Note de l’édition',edition.notes[id-1]]),el:null};
+    if(j>=0){ou=j+1;f.el=unites[j];f.el.dataset.n=i;
+     if(en){const x=scander(f.el.textContent,pied);f.temps=x.temps.length;entourer(f.el,x.temps.map(t=>x.syll[t].pos).filter(Boolean),'acc')}}
+    /* diérèse : le vers n'a son compte qu'en détachant deux voyelles */
+    if(item.l==='fr'&&+f.syl>syllVers(line)[0]){const w=(line.match(/\p{L}+/gu)||[]).filter(x=>{const[a,b]=syllMot(x.toLowerCase());return b>a});
+     if(w.length){f.notes.push(['Diérèse',`probable sur « ${w.join(' », « ')} » : deux voyelles se disent en deux syllabes.`]);w.forEach(x=>f.el&&souligner(f.el,x))}}
+    if(refs[i]?.length&&f.el)souligner(f.el,line);
+    return f});
+   const ensemble=el('div');
+   dessus.replaceChildren(el('div',{class:'champs'},...champs.filter(c=>c[1]).map(([c,v])=>champ(c,v))),ensemble,etat,
+    el('p',{class:'mu'},'Touchez un vers pour ses syllabes, sa rime et ses notes.'+(en?' Les accents sont calculés : une lecture possible, pas la seule.':'')));
+   surLePoeme(item,dessous,encore).catch(()=>{});
+   if(!geminiKey()){etat.textContent='Pour les notes sur le sens et les passages en langue étrangère, ajoutez une clé Gemini dans les réglages.';return}
+   const demander=async()=>{etat.textContent='Annotation en cours…';
+    try{const g=await notesProf(item,vers);if(!encore())return;
+     etat.textContent='Les passages soulignés ont une note. Les notes viennent de Gemini : à vérifier.';
+     if(g.ensemble){const c=champ('Vue d’ensemble','');c.querySelector('p').textContent=g.ensemble;c.open=true;ensemble.replaceChildren(c)}
+     g.notes.forEach(y=>{const f=fiches[y.vers-1];if(!f)return;f.notes.push([GENRES[y.genre]||'Note',y]);if(f.el)souligner(f.el,y.extrait)})}
+    catch(e){etat.replaceChildren('Notes de Gemini indisponibles : '+e.message+'. ',btn('Réessayer',demander))}};
+   await demander()}
+  catch(e){if(encore())etat.textContent='Annotations indisponibles : '+e.message}}
+ return{bouton,dessus,dessous,basculer,fermer,toucher(e){const u=e.target.closest('[data-n]');
+   if(u&&text.classList.contains('annote')&&getSelection().isCollapsed)fiche(fiches[u.dataset.n])}}}
+function souligner(u,extrait){const flat=t=>t.replace(/’/g,"'").replace(/\s/g,' ').toLowerCase(),i=flat(u.textContent).indexOf(flat(String(extrait)));
+ if(i>=0)entourer(u,[[i,i+String(extrait).length]],'nt')}
+/* la fiche d'un vers, en bas de l'écran */
+function fiche(f){if(!f)return;const sheet=el('div',{class:'sheet',role:'dialog','aria-label':'Notes sur ce vers'}),veil=el('div',{class:'veil'},sheet),close=()=>veil.remove();
+ veil.onclick=e=>e.target===veil&&close();
+ const mesure=[`vers ${f.i+1}`,f.syl&&`${f.syl} syllabes`,f.temps&&`${f.temps} accents`,f.rime&&`rime ${f.rime}`].filter(Boolean).join(' · ');
+ sheet.append(el('p',{class:'quote'},f.line),el('p',{class:'mu'},mesure),...f.notes.map(([genre,y])=>{
+  if(typeof y==='string')return el('div',{class:'annot'},el('b',{},genre),' '+y);
+  const note=el('div',{class:'annot'},el('b',{},genre),` « ${y.extrait} » : `,y.traduction&&y.genre==='langue'?el('i',{},`« ${y.traduction} ». `):'',y.note);
+  if(y.source_titre&&y.source_auteur){const voir=el('button',{class:'lnk'},`${y.source_titre}, ${y.source_auteur}`);
+   voir.onclick=async()=>{voir.disabled=true;const hit=await onWikisource({title:y.source_titre,author:y.source_auteur,language:y.source_langue}).catch(()=>null);voir.disabled=false;
+    if(hit){close();show(poem({l:hit.l,t:hit.t,a:hit.a,c:hit.t}))}else voir.replaceWith(`${y.source_titre}, ${y.source_auteur} (introuvable sur Wikisource)`)};
+   note.append(el('br'),'Source : ',voir)}
+  return note}),btn('Fermer',close));
+ document.body.append(veil)}
 /* ---- apprendre par cœur : morceau par morceau, indices retirés peu à peu, puis rappels ---- */
 const NIVEAUX=['Lire','Rimes cachées','Mots effacés','Initiales','De mémoire'];
 const RAPPELS=[1,3,7,14,30,60];
@@ -1900,7 +1970,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 89'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 90'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
