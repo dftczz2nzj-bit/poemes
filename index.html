@@ -671,6 +671,32 @@ function ailleurs(langs,q){const g=site=>'https://www.google.com/search?q='+enco
  [...new Set(langs)].forEach(l=>(SITES[l]||[]).forEach(([n,d])=>{if(seen.has(d))return;seen.add(d);out.push(el('a',{href:g(d),target:'_blank',rel:'noopener'},n))}));
  if(!out.length)return null;
  const[d,zone]=fold('Chercher ailleurs','');zone.append(el('p',{class:'mu'},'Recherche sur ces sites, qui s’ouvrent dans le navigateur :'),el('p',{},...out.flatMap((x,i)=>i?[' · ',x]:[x])));return d}
+/* ---- autres sources, interrogées quand on ouvre le menu : Gutenberg, Wikidata, Open Library ---- */
+const sameName=(a,n)=>{const want=norm(a.n).split(' '),last=want.at(-1),got=norm(n.includes(',')?n.split(',').reverse().join(' '):n).split(' ');return got.includes(last)&&got[0][0]===want[0][0]};
+async function qidOf(a){if(a.q)return a.q;const j=await api(ws(a.l),{action:'query',prop:'pageprops',titles:a.w});return a.q=Object.values(j.query.pages)[0]?.pageprops?.wikibase_item||null}
+function autresSources(a,live){const[d,zone]=fold('Autres sources','');let loaded=false;
+ const ext=(href,t)=>el('a',{href,target:'_blank',rel:'noopener'},t),part=(titre)=>{const z=el('div'),w=el('p',{class:'mu'},'Recherche…');z.append(el('h3',{},titre),w);zone.append(z);return[z,w]};
+ const run=()=>{
+  /* Project Gutenberg : des recueils entiers du domaine public */
+  const[g,gw]=part('Project Gutenberg');
+  fetch('https://gutendex.com/books?search='+encodeURIComponent(a.n),{signal:AbortSignal.timeout?.(15000)}).then(r=>{if(!r.ok)throw Error('erreur '+r.status);return r.json()}).then(j=>{if(!live())return;
+   let b=(j.results||[]).filter(x=>x.authors?.some(y=>sameName(a,y.name)));const po=b.filter(x=>[...(x.subjects||[]),...(x.bookshelves||[])].some(t=>/poe(try|ms|m)|verse|po[ée]sie/i.test(t)));if(po.length)b=po;
+   gw.replaceWith(...(b.length?[el('p',{class:'mu'},'Livres de cet auteur, à lire sur le site (texte intégral) :'),...b.slice(0,15).map(x=>el('p',{},ext('https://www.gutenberg.org/ebooks/'+x.id,x.title.replace(/\s+/g,' ')),el('small',{class:'mu'},` · ${(x.languages||[]).join(', ')}`)))]:[el('p',{class:'mu'},'Aucun livre trouvé.')]))}).catch(e=>gw.textContent='Indisponible : '+e.message);
+  /* Wikidata : les poèmes que Wikidata connaît et que la liste n'a pas */
+  const[w,ww]=part('Wikidata');
+  (async()=>{const id=await qidOf(a);if(!id)throw Error('auteur sans fiche Wikidata');
+   const rows=await sparql(`SELECT DISTINCT ?l WHERE{?w wdt:P50 wd:${id}; wdt:P31 wd:Q5185279. ?w rdfs:label ?l. FILTER(lang(?l)=${quoted(a.l)})} LIMIT 500`);
+   const titres=[...new Set(rows.map(r=>r.l.value))];
+   const{poems}=await everyPoem(a),have=new Set(poems.map(x=>norm(short(x.t).replace(/\s*\(.*$/,'')))),manque=titres.filter(t=>!have.has(norm(t)));if(!live())return;
+   ww.replaceWith(el('p',{class:'mu'},`${titres.length} poème(s) connus de Wikidata, ${manque.length} absent(s) de la liste.`),...manque.slice(0,25).map(t=>{const r=el('button',{class:'lnk'},t);
+    r.onclick=async()=>{r.disabled=true;const hit=await onWikisource({title:t,author:a.n,language:a.l}).catch(()=>null);r.disabled=false;
+     if(hit){if(!kindOf(hit.l,hit.t)){(S.kind??={})[hit.l+':'+hit.t]='poem';save()}show(poem({l:hit.l,t:hit.t,a:hit.a,c:hit.t}))}else r.replaceWith(`${t} (introuvable sur Wikisource)`)};return el('p',{},r)}))})().catch(e=>ww.textContent='Indisponible : '+e.message);
+  /* Open Library : les éditions, avec l'année de première publication */
+  const[o,ow]=part('Open Library');
+  fetch('https://openlibrary.org/search.json?'+new URLSearchParams({author:a.n,limit:40,fields:'key,title,first_publish_year,author_name'}),{signal:AbortSignal.timeout?.(15000)}).then(r=>{if(!r.ok)throw Error('erreur '+r.status);return r.json()}).then(j=>{if(!live())return;
+   const b=(j.docs||[]).filter(x=>x.first_publish_year&&x.author_name?.some(n=>sameName(a,n))).sort((x,y)=>x.first_publish_year-y.first_publish_year);
+   ow.replaceWith(...(b.length?[el('p',{class:'mu'},'Ouvrages de cet auteur et année de première publication :'),...b.slice(0,20).map(x=>el('p',{},ext('https://openlibrary.org'+x.key,x.title),el('small',{class:'mu'},' · '+x.first_publish_year)))]:[el('p',{class:'mu'},'Rien trouvé.')]))}).catch(e=>ow.textContent='Indisponible : '+e.message)};
+ d.addEventListener('toggle',()=>{if(d.open&&!loaded){loaded=true;run()}});return d}
 const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append(title);
  /* pas encore dans mes auteurs : « + » à droite du nom */
  if(a.preview)queueMicrotask(()=>title.parentElement.append(el('button',{class:'back plus','aria-label':'Ajouter à mes auteurs',title:'Ajouter à mes auteurs',
@@ -698,7 +724,7 @@ const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append
  if(!a.preview)box.append(el('div',{class:'bar'},btn('Retirer cet auteur',()=>{if(confirm('Retirer « '+a.n+' » ?')){S.authors=S.authors.filter(x=>x!==a);save();back()}})))};
 function collections(a,box,live){const q=el('input',{placeholder:'Un titre',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
- box.append(el('div',{class:'findbar'},q,btn('Chercher',go,'p')),ailleurs([a.l,'en','fr'],`"${a.n}"`)||'',el('h2',{},'Recueils'));
+ box.append(el('div',{class:'findbar'},q,btn('Chercher',go,'p')),ailleurs([a.l,'en','fr'],`"${a.n}"`)||'',autresSources(a,live),el('h2',{},'Recueils'));
  a.c.filter(t=>kindOf(a.l,t)!=='poem'&&!hidden(a.l,t)).sort((x,y)=>(year(x)||9999)-(year(y)||9999)).forEach(t=>box.append(row(label(t).replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,''),null,()=>show(collection(a,t)),year(t))));
  if(!a.c.length)box.append(el('p',{class:'mu'},'Aucun recueil repéré. Ouvrez une œuvre ci-dessous puis touchez « Recueil » en bas de page.'));
  const more=el('div');box.append(more);works(a,more,live);
@@ -2086,7 +2112,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 98'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 99'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
