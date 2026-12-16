@@ -697,19 +697,20 @@ function autresSources(a,live){const[d,zone]=fold('Autres sources','');let loade
     const lg=r.l['xml:lang'];if(!(lg in o.titres))o.titres[lg]=r.l.value;if(r.tl)o.types.add(r.tl.value);if(r.fl)o.formes.add(r.fl.value);
     const y=r.d?.value?.match(/^[+-]?(\d{4})/)?.[1];if(y)o.dates.push(+y);oeuvres.set(k,o)});
    const liste=[...oeuvres.values()].map(o=>({t:o.titres[Object.keys(o.titres).sort((x,y)=>pref(x)-pref(y))[0]],y:o.dates.length?String(Math.min(...o.dates)):'',types:[...o.types],formes:[...o.formes]}));
-   const poetique=x=>x.types.some(t=>/poem|poetry|verse|sonnet|ode$|ballad|epic|elegy|anthology|collection|song|hymn/i.test(t))||x.formes.length>0;
-   const recueil=x=>x.types.some(t=>/poetry collection|poem cycle|collection|anthology|cycle|poetry book|verse/i.test(t)&&!/poem$/i.test(t))||/^(poems|poesie|poésies|poèmes|collected|selected|complete)/i.test(x.t||'');
+   const tous=x=>[...x.types,...x.formes],POET=/poem|poetry|verse|sonnet|ode$|ballad|epic|elegy|anthology|collection of|song|hymn|villanelle|haiku|lyric/i,NON=/\b(play|drama|essay|novel|short story|article|letter|film|opera|musical|book of essays|prose)\b/i;
+   const poetique=x=>!tous(x).some(t=>NON.test(t)&&!POET.test(t))&&tous(x).some(t=>POET.test(t));
+   const recueil=x=>tous(x).some(t=>/poetry collection|poem cycle|collection|anthology|cycle|poetry book|verse/i.test(t)&&!/poem$/i.test(t))||/^(poems|poesie|poésies|poèmes|collected|selected|complete)/i.test(x.t||'');
    const recueils=liste.filter(x=>x.t&&poetique(x)&&recueil(x)).sort((x,y)=>(+x.y||9999)-(+y.y||9999)),poemes=liste.filter(x=>x.t&&poetique(x)&&!recueil(x)).sort((x,y)=>(+x.y||9999)-(+y.y||9999)),autres=liste.filter(x=>x.t&&!poetique(x));
    const propre=new Map(a.c.map(t=>[norm(label(t).replace(/ \((?:[^()]*\d{4}|[^()]*)\)$/,'')),t])),corriges=[];
    recueils.forEach(r=>{const t=propre.get(norm(r.t));if(t&&r.y&&year(t)!==r.y){(S.annees??={})[t]=r.y;corriges.push(`${label(t)} : ${r.y}`)}});
    /* les poèmes déjà dans la liste reçoivent leur date quand on n'en avait pas */
-   let datés=0;try{const{poems}=await everyPoem(a);S.dates??={};const byTitle=new Map(poems.map(x=>[norm(short(x.t).replace(/\s*\(.*$/,'')),x]));
+   let datés=0;let byTitle=new Map();try{const{poems}=await everyPoem(a);S.dates??={};byTitle=new Map(poems.map(x=>[norm(short(x.t).replace(/\s*\(.*$/,'')),x]));
     poemes.forEach(r=>{const x=byTitle.get(norm(r.t));if(x&&r.y&&!S.dates[a.l+':'+x.t]){S.dates[a.l+':'+x.t]=r.y;datés++}})}catch(e){}
    if(corriges.length||datés)save();if(!live())return;
-   const ouvrir=(r)=>{const x=el('button',{class:'lnk'},r.t+(r.y?` (${r.y})`:'')+(r.formes.length?' · '+r.formes.join(', '):'')+(propre.has(norm(r.t))?' ✓':''));
+   const ouvrir=(r)=>{const x=el('button',{class:'lnk'},r.t+(r.y?` (${r.y})`:'')+(r.formes.length?' · '+r.formes.join(', '):'')+(propre.has(norm(r.t))||byTitle.has(norm(r.t))?' ✓':''));
     x.onclick=async()=>{x.disabled=true;
      try{const found=(await search(a.l,`${r.t} ${a.n.split(' ').pop()}`)).filter(t=>!hidden(a.l,t)),exact=found.find(t=>norm(short(t).replace(/\s*\(.*$/,''))===norm(r.t));
-      if(!exact){x.replaceWith(`${r.t} (introuvable sur Wikisource)`);return}
+      if(!exact){const nd=ailleurs([a.l,'en','fr'],`"${r.t}" ${a.n}`);x.replaceWith(el('span',{class:'mu'},`${r.t} : introuvable sur Wikisource. `),...(nd?[nd]:[]));return}
       if(!a.c.includes(exact)&&!a.tr&&recueil(r)){a.c.push(exact);save()}show(collection(a,exact))}
      catch(e){x.disabled=false;alert('Recherche impossible. Vérifiez la connexion.')}};return el('p',{},x)};
    const bloc=(titre,l)=>l.length?[el('h4',{},`${titre} (${l.length})`),...l.slice(0,60).map(ouvrir)]:[];
@@ -2140,7 +2141,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 102'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 103'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
