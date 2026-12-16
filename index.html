@@ -96,6 +96,9 @@ let S=load('poemes',{authors:SEED,lists:{'Favoris':[],'À apprendre':[]},audio:{
 const save=()=>{try{localStorage.setItem('poemes',JSON.stringify(S));window.robotReady?.()}catch(e){alert('Impossible d’enregistrer sur cet appareil.')}};
 /* les trois listes de base ; « À lire » est ajoutée une fois aux sauvegardes existantes */
 const ensureLists=()=>{if(!S.v2){S.lists['À lire']??=[];S.v2=true;save()}};ensureLists();
+/* un poème qu'on apprend est dans la liste « À apprendre » */
+function versApprendre(i){S.lists['À apprendre']??=[];if(!S.lists['À apprendre'].some(x=>x.l===i.l&&x.t===i.t))S.lists['À apprendre'].push({l:i.l,t:i.t,a:i.a,c:i.c})}
+if(!S.v3){Object.values(S.learn||{}).forEach(versApprendre);S.v3=true;save()}
 const $=document.getElementById('v');
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e}
 function titled(t,author){const m=String(t).match(/^(.+?)\s*\((.+)\)\s*$/)||String(t).match(/^([^«]*[^«\s,:])\s*[,:]?\s*(«[^»]*»)\s*$/);
@@ -686,6 +689,39 @@ async function lonePoem(a,t){const found=await rawContents(a,t);if(found.length!
  const size=d.textContent.trim().length,verses=p.doc.querySelector('.poem')||p.doc.querySelectorAll('br').length>2;
  return!!verses&&size>0&&(size<6000||(size<15000&&sections(d.innerHTML).length<2))}
 let sorting=false;
+/* l'original d'un poème étranger : lien entre langues de Wikisource, puis Gemini pour le titre, puis recherche */
+async function originalDe(item){const a=byName(item.a),L=a.l,last=lastName(item.a);
+ const ll=await api(ws(item.l),{action:'query',prop:'langlinks',titles:item.t.split(CUT)[0],lllang:L,lllimit:1}).catch(()=>null);
+ const lien=Object.values(ll?.query?.pages||{})[0]?.langlinks?.[0]?.['*'];if(lien)return{hit:{l:L,t:lien,a:item.a}};
+ if(geminiKey()){try{const j=JSON.parse((await gemini(`Le poème « ${short(item.t)} » de ${item.a} est lu ici en « ${item.l} », sans doute en traduction. Donne son titre original, dans la langue « ${L} », tel qu'il est publié. Réponds uniquement avec {"titre":"…"} ; titre vide si tu n'es pas certain.`)).replace(/^```(json)?|```$/g,'').trim());
+   if(j.titre){const hit=await onWikisource({title:j.titre,author:item.a,language:L}).catch(()=>null);if(hit)return{hit,titre:j.titre}}}catch(e){}}
+ const r=(await search(L,`${short(item.t)} ${last}`)).filter(t=>!WHOLE(t)).slice(0,8);return{liste:r}}
+function boutonOriginal(item,zone,live){const a=byName(item.a);if(!a?.l||a.l===item.l||isPtr(item.t)||isPdb(item.t))return null;
+ const b=btn('Retrouver l’original',async()=>{b.disabled=true;zone.replaceChildren(el('p',{class:'mu'},'Recherche de l’original…'));
+  try{const r=await originalDe(item);if(!live())return;
+   if(r.hit){zone.replaceChildren();return show(poem(r.hit))}
+   zone.replaceChildren(el('p',{class:'mu'},r.liste.length?`Pas d’original certain. Pages de Wikisource en ${LANGS[a.l]?.toLowerCase()||a.l} à vérifier :`:'Aucun original trouvé sur Wikisource.'),...r.liste.map(t=>row(short(t),t,()=>show(poem({l:a.l,t,a:item.a})))))}
+  catch(e){zone.replaceChildren(el('p',{class:'mu'},'Recherche impossible. Vérifiez la connexion.'))}b.disabled=false});return b}
+/* ---- ranger avec Gemini : il lit le début de chaque page et dit si c'est un poème, un recueil ou autre chose ---- */
+const resume=wt=>{const t=wt.replace(/\{\{[^{}]*\}\}/g,' ').replace(/\{\{[^{}]*\}\}/g,' ').replace(/<[^>]*>/g,' ').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/[=*#']+/g,' ').replace(/\s+/g,' ').trim();return t.slice(0,260)};
+async function rangerGemini(a,titles,etat){const todo=titles.filter(t=>!kindOf(a.l,t)&&!hidden(a.l,t)&&!S.gem?.[a.l+':'+t]&&!partsOf(a.l,t)).slice(0,200);
+ let poems=0,books=0,autres=0,fait=0;
+ for(let i=0;i<todo.length;i+=25){const lot=todo.slice(i,i+25);etat.textContent=`Lecture des pages : ${fait} sur ${todo.length}…`;
+  const j=await api(ws(a.l),{action:'query',prop:'revisions',rvprop:'content',rvslots:'main',titles:lot.join('|'),formatversion:2});
+  const pages=new Map((j.query?.pages||[]).map(p=>[p.title,p.revisions?.[0]?.slots?.main?.content||'']));
+  const infos=lot.map(t=>{const wt=pages.get(t)??'';return{t,wt}}).filter(x=>x.wt&&!/^\s*#(redirect|redirection)/i.test(x.wt));
+  if(!infos.length){fait+=lot.length;continue}
+  const raw=await gemini(`Voici des pages de Wikisource ${a.l} attribuées à l'auteur ${a.n}. Pour chacune : « poeme » si c'est un seul poème (ou poème en prose) complet ; « recueil » si elle réunit ou liste plusieurs poèmes (recueil, table des matières, œuvre divisée en pièces) ; « autre » si ce n'est ni l'un ni l'autre (notice, biographie, étude, page d'aiguillage ou d'homonymes, théâtre, prose, traduction d'un autre auteur…). Réponds uniquement avec un tableau JSON de chaînes, une par page, dans l'ordre.
+
+`+infos.map((x,n)=>`${n+1}. Titre : ${x.t} — ${x.wt.length} caractères, ${(x.wt.match(/\[\[/g)||[]).length} liens, ${/<poem|<poème|\{\{(vers|poem)/i.test(x.wt)?'balise de poème':'sans balise de poème'}. Début : ${resume(x.wt)}`).join('\n'));
+  const v=JSON.parse(raw.replace(/^```(json)?|```$/g,'').trim());if(!Array.isArray(v)||v.length!==infos.length)throw Error('réponse illisible');
+  S.gem??={};
+  infos.forEach((x,n)=>{const k=a.l+':'+x.t,verdict=String(v[n]).toLowerCase();S.gem[k]=1;
+   if(verdict.startsWith('poe')){(S.kind??={})[k]='poem';poems++}
+   else if(verdict.startsWith('rec')){(S.kind??={})[k]='book';const au=byName(a.n),vw=au.l?view(au,a.l):null;if(vw&&!vw.c.includes(x.t))vw.c.push(x.t);books++}
+   else if(verdict.startsWith('aut')){(S.hidden??={})[k]={a:a.n,l:a.l,t:x.t};autres++}});
+  fait+=lot.length;index.clear();save()}
+ return{poems,books,autres,reste:Math.max(0,titles.filter(t=>!kindOf(a.l,t)&&!hidden(a.l,t)&&!S.gem?.[a.l+':'+t]&&!partsOf(a.l,t)).length)}}
 async function sortOut(a,titles){const todo=titles.filter(t=>!kindOf(a.l,t)&&!S.one?.[a.l+':'+t]&&!partsOf(a.l,t));let moved=0,done=0;
  if(sorting||!todo.length)return 0;sorting=true;
  try{await Promise.all([0,1,2].map(async()=>{for(let t;t=todo.shift();){try{const one=await lonePoem(a,t);(S.one??={})[a.l+':'+t]=1;
@@ -1063,6 +1099,10 @@ async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes
  const zone=el('div'),busy=el('p',{class:'mu',hidden:''},'Recherche des doublons…');
  const show_=list=>zone.replaceChildren(poemList(list.map(x=>({l:a.l,t:x.t,a:a.n,c:x.from})),{by:a,placeholder:`Filtrer ${list.length} poèmes`,meta:i=>i.c===i.t?null:i.c.replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,'')}));
  show_(poems);box.append(busy,zone);
+ if(geminiKey()){const etat=el('p',{class:'mu'}),go=btn('Ranger avec Gemini',async()=>{go.disabled=true;
+   try{const titres=[...new Set([...poems.filter(x=>!isPtr(x.t)&&!isPdb(x.t)&&!isPart(x.t)).map(x=>x.t),...a.c])];const r=await rangerGemini(a,titres,etat);if(!live())return;
+    etat.textContent=`${r.poems} poème(s), ${r.books} recueil(s), ${r.autres} page(s) écartée(s) (rétablies dans les réglages).`+(r.reste?` Il en reste ${r.reste} : relancer.`:'');if(r.poems+r.books+r.autres)setTimeout(()=>live()&&draw(),1500)}
+   catch(e){etat.textContent='Gemini : '+e.message}go.disabled=false});box.append(el('div',{class:'bar'},go),etat)}
  if((w=>new Set(w.map(x=>dupTitle(x.t,a))).size<w.length)(poems.filter(x=>!isPtr(x.t)))){busy.hidden=false;
   dedupe(a,poems).then(n=>{if(!live())return;busy.hidden=true;if(n)show_(poems.filter(x=>!S.dup[a.l+':'+x.t]))}).catch(()=>{busy.hidden=true})}
  if(!a.c.length&&(!tree||tree==='down'))box.append(el('p',{class:'mu'},'Poèmes déjà ouverts ou gardés. Les autres textes de sa page Wikisource sont dans « Par recueil ».'))}
@@ -1180,7 +1220,7 @@ const poem=(item,seq)=>async(box,live)=>{tint(byName(item.a));if(partsOf(item.l,
  notes=annotations(item,text,live);
  text.onclick=e=>e.target.classList.contains('h')?e.target.classList.remove('h'):notes.toucher(e);
  box.append(chips,...(item.l==='fr'?[]:[el('p',{class:'mu'},'Sélectionnez un mot ou un passage pour le traduire.')]),el('div',{class:'bar'},notes.bouton),notes.dessus,text);if(['ar','fa'].includes(item.l))text.dir='rtl';layLines(text);stanzas(text);dress(text);hang();turner(box,text,item,seq,live);
- text.after(el('div',{class:'bar'},btn(S.learn?.[key(item)]?'Continuer à l’apprendre':'Apprendre ce poème',()=>show(learn(item)))));
+ const origine=el('div');text.after(el('div',{class:'bar'},btn(S.learn?.[key(item)]?'Continuer à l’apprendre':'Apprendre ce poème',()=>show(learn(item))),boutonOriginal(item,origine,live)||''),origine);
  box.append(notes.dessous);if(annotesDe===key(item))notes.basculer(true);
  formeDe(item,html).then(save).catch(()=>{});if(item.l!=='fr')translation(box,item,live);await audio(box,item,live);
  /* nature de la page et « Ignorer » : tout en bas */
@@ -1800,7 +1840,7 @@ const learn=item=>async(box,live)=>{const k=key(item);S.learn??={};
  if(!live())return;wait.remove();const parts=morceaux(strophesDe(d));
  box.append(el('h1',{},titled(short(item.t),item.a)[0]));
  if(!parts.length){box.append(el('p',{},'Ce texte ne se découpe pas en vers.'));return}
- const e=S.learn[k]??={l:item.l,t:item.t,a:item.a,c:item.c,u:0,lv:0,chain:false};e.u=Math.min(e.u,parts.length-1);
+ const e=S.learn[k]??={l:item.l,t:item.t,a:item.a,c:item.c,u:0,lv:0,chain:false};versApprendre(item);save();e.u=Math.min(e.u,parts.length-1);
  e.seen=today();save();
  const go=()=>{save();draw()};
  const review=e.due!==undefined,from=review||e.chain?0:e.u,to=review?parts.length-1:e.u;
@@ -1978,7 +2018,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 91'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 92'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
