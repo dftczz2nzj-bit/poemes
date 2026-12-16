@@ -99,6 +99,8 @@ const ensureLists=()=>{if(!S.v2){S.lists['À lire']??=[];S.v2=true;save()}};ensu
 /* un poème qu'on apprend est dans la liste « À apprendre » */
 function versApprendre(i){S.lists['À apprendre']??=[];if(!S.lists['À apprendre'].some(x=>x.l===i.l&&x.t===i.t))S.lists['À apprendre'].push({l:i.l,t:i.t,a:i.a,c:i.c})}
 if(!S.v3){Object.values(S.learn||{}).forEach(versApprendre);S.v3=true;save()}
+/* le premier rangement de Gemini était trop sévère : on rend ce qu'il avait écarté ou classé, il recommencera plus prudemment */
+if(!S.v4){Object.keys(S.gem||{}).forEach(k=>{delete S.hidden?.[k];delete S.kind?.[k]});S.gem={};S.gemJour={};S.v4=true;save()}
 const $=document.getElementById('v');
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e}
 function titled(t,author){const m=String(t).match(/^(.+?)\s*\((.+)\)\s*$/)||String(t).match(/^([^«]*[^«\s,:])\s*[,:]?\s*(«[^»]*»)\s*$/);
@@ -703,28 +705,41 @@ function boutonOriginal(item,zone,live){const a=byName(item.a);if(!a?.l||a.l===i
    zone.replaceChildren(el('p',{class:'mu'},r.liste.length?`Pas d’original certain. Pages de Wikisource en ${LANGS[a.l]?.toLowerCase()||a.l} à vérifier :`:'Aucun original trouvé sur Wikisource.'),...r.liste.map(t=>row(short(t),t,()=>show(poem({l:a.l,t,a:item.a})))))}
   catch(e){zone.replaceChildren(el('p',{class:'mu'},'Recherche impossible. Vérifiez la connexion.'))}b.disabled=false});return b}
 /* ---- ranger avec Gemini : il lit le début de chaque page et dit si c'est un poème, un recueil ou autre chose ---- */
-const resume=wt=>{const t=wt.replace(/\{\{[^{}]*\}\}/g,' ').replace(/\{\{[^{}]*\}\}/g,' ').replace(/<[^>]*>/g,' ').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/[=*#']+/g,' ').replace(/\s+/g,' ').trim();return t.slice(0,260)};
+const resume=(wt,n=260)=>{const t=wt.replace(/\{\{[^{}]*\}\}/g,' ').replace(/\{\{[^{}]*\}\}/g,' ').replace(/<[^>]*>/g,' ').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/[=*#']+/g,' ').replace(/\s+/g,' ').trim();return t.slice(0,n)};
 async function rangerGemini(a,titles,etat){const depth=t=>t.split('/').length,aTrier=t=>!kindOf(a.l,t)&&!hidden(a.l,t)&&!S.gem?.[a.l+':'+t]&&!partsOf(a.l,t);
  /* les pages parentes d'abord : un volume de prose écarté entraîne tous ses chapitres */
  const todo=titles.filter(aTrier).sort((x,y)=>depth(x)-depth(y)).slice(0,200);
- const ecarte=t=>{const k=a.l+':'+t;S.gem??={};S.gem[k]=1;(S.hidden??={})[k]={a:a.n,l:a.l,t};autres++};
  let poems=0,books=0,autres=0,fait=0;
- for(let i=0;i<todo.length;i+=25){const lot=todo.slice(i,i+25).filter(t=>{const parent=[...Object.keys(S.hidden||{})].some(k=>k.startsWith(a.l+':')&&t.startsWith(k.slice(a.l.length+1)+'/'));if(parent){ecarte(t);fait++}return!parent&&aTrier(t)});etat.textContent=`Lecture des pages : ${fait} sur ${todo.length}…`;
+ const ecarte=t=>{const k=a.l+':'+t;S.gem??={};S.gem[k]=1;(S.hidden??={})[k]={a:a.n,l:a.l,t};autres++};
+ const mots=t=>(t.match(/\S+/g)||[]).length;
+ for(let i=0;i<todo.length;i+=25){
+  const lot=todo.slice(i,i+25).filter(t=>{const parent=Object.keys(S.hidden||{}).some(k=>k.startsWith(a.l+':')&&t.startsWith(k.slice(a.l.length+1)+'/'));if(parent){ecarte(t);fait++}return!parent&&aTrier(t)});
+  etat.textContent=`Lecture des pages : ${fait} sur ${todo.length}…`;if(!lot.length)continue;
   const j=await api(ws(a.l),{action:'query',prop:'revisions',rvprop:'content',rvslots:'main',titles:lot.join('|'),formatversion:2});
   const pages=new Map((j.query?.pages||[]).map(p=>[p.title,p.revisions?.[0]?.slots?.main?.content||'']));
-  const infos=lot.map(t=>{const wt=pages.get(t)??'';return{t,wt}}).filter(x=>x.wt&&!/^\s*#(redirect|redirection)/i.test(x.wt));
-  if(!infos.length){fait+=lot.length;continue}
-  const raw=await gemini(`Voici des pages de Wikisource ${a.l} attribuées à l'auteur ${a.n}. Pour chacune : « poeme » si c'est un seul poème (ou poème en prose) complet ; « recueil » si elle réunit ou liste plusieurs poèmes (recueil, table des matières, œuvre divisée en pièces) ; « autre » si ce n'est ni l'un ni l'autre : notice, biographie, étude, page d'aiguillage ou d'homonymes, théâtre, traduction d'un autre auteur, et surtout toute PROSE (essai, roman, lettre, chapitre, page de titre ou tome d'« œuvres de prose » ou d'« œuvres complètes »). Une page longue, sans balise de poème, est presque toujours de la prose. Réponds uniquement avec un tableau JSON de chaînes, une par page, dans l'ordre.
+  const infos=[];
+  await Promise.all(lot.map(async t=>{const wt=pages.get(t)??'';if(!wt||/^\s*#(redirect|redirection)/i.test(wt))return;
+   if(homonyme(a,wt.slice(0,2500).replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1')))return ecarte(t);
+   let texte=resume(wt,99999),verse=/<poem|<poème|\{\{(vers|poem)/i.test(wt),liens=(wt.match(/\[\[/g)||[]).length;
+   /* page qui ne fait qu'appeler d'autres pages : on lit le texte affiché */
+   if(wt.length<900&&/<pages|\{\{:/.test(wt)){try{const r=await api(ws(a.l),{action:'parse',page:t,prop:'text',disableeditsection:1}),d=new DOMParser().parseFromString(r.parse.text['*'],'text/html');
+     texte=d.body.textContent.replace(/\s+/g,' ').trim();verse=!!d.querySelector('.poem')||d.querySelectorAll('br').length>3;liens=d.querySelectorAll('a[href^="/wiki/"]').length}catch(e){return}}
+   else if(!verse){const ls=wt.split('\n').filter(x=>x.trim());verse=ls.length>=4&&ls.reduce((n,x)=>n+x.length,0)/ls.length<70}
+   infos.push({t,mots:mots(texte),verse,liens,debut:texte.slice(0,260)})}));
+  /* de la prose longue n'est pas un poème : cinq cents mots au plus pour un poème en prose */
+  const reste=infos.filter(x=>{if(!x.verse&&x.liens<=15&&x.mots>500){ecarte(x.t);return false}return true});
+  if(reste.length){
+   const raw=await gemini(`Voici des pages de Wikisource ${a.l} attribuées à l'auteur ${a.n}. Pour chacune : « poeme » si c'est un poème (en vers ou en prose courte), même s'il paraît incomplet ; « recueil » si elle réunit ou liste plusieurs poèmes (recueil, table des matières, œuvre divisée en pièces) ; « autre » seulement si tu es CERTAIN que ce n'est ni l'un ni l'autre : notice, biographie, étude, page d'aiguillage ou d'homonymes, théâtre, traduction d'un autre auteur, essai, roman, lettre, chapitre, page de titre d'un volume « d'œuvres de prose ». Au moindre doute, réponds « poeme ». Réponds uniquement avec un tableau JSON de chaînes, une par page, dans l'ordre.
 
-`+infos.map((x,n)=>`${n+1}. Titre : ${x.t} — ${x.wt.length} caractères, ${(x.wt.match(/\[\[/g)||[]).length} liens, ${/<poem|<poème|\{\{(vers|poem)/i.test(x.wt)?'balise de poème':'sans balise de poème'}. Début : ${resume(x.wt)}`).join('\n'));
-  const v=JSON.parse(raw.replace(/^```(json)?|```$/g,'').trim());if(!Array.isArray(v)||v.length!==infos.length)throw Error('réponse illisible');
-  S.gem??={};
-  infos.forEach((x,n)=>{const k=a.l+':'+x.t,verdict=String(v[n]).toLowerCase();S.gem[k]=1;
-   if(verdict.startsWith('poe')){(S.kind??={})[k]='poem';poems++}
-   else if(verdict.startsWith('rec')){(S.kind??={})[k]='book';const au=byName(a.n),vw=au.l?view(au,a.l):null;if(vw&&!vw.c.includes(x.t))vw.c.push(x.t);books++}
-   else if(verdict.startsWith('aut'))ecarte(x.t)});
+`+reste.map((x,n)=>`${n+1}. Titre : ${x.t} — ${x.mots} mots, ${x.liens} liens, ${x.verse?'disposition en vers':'texte continu'}. Début : ${x.debut}`).join('\n'));
+   const v=JSON.parse(raw.replace(/^```(json)?|```$/g,'').trim());if(!Array.isArray(v)||v.length!==reste.length)throw Error('réponse illisible');
+   S.gem??={};
+   reste.forEach((x,n)=>{const k=a.l+':'+x.t,verdict=String(v[n]).toLowerCase();S.gem[k]=1;
+    if(verdict.startsWith('rec')){(S.kind??={})[k]='book';const au=byName(a.n),vw=au.l?view(au,a.l):null;if(vw&&!vw.c.includes(x.t))vw.c.push(x.t);books++}
+    else if(verdict.startsWith('aut')&&!(x.verse&&x.mots<=1500))ecarte(x.t);
+    else{(S.kind??={})[k]='poem';poems++}})}
   fait+=lot.length;index.clear();save()}
- return{poems,books,autres,reste:Math.max(0,titles.filter(t=>!kindOf(a.l,t)&&!hidden(a.l,t)&&!S.gem?.[a.l+':'+t]&&!partsOf(a.l,t)).length)}}
+ return{poems,books,autres,reste:Math.max(0,titles.filter(aTrier).length)}}
 async function sortOut(a,titles){const todo=titles.filter(t=>!kindOf(a.l,t)&&!S.one?.[a.l+':'+t]&&!partsOf(a.l,t));let moved=0,done=0;
  if(sorting||!todo.length)return 0;sorting=true;
  try{await Promise.all([0,1,2].map(async()=>{for(let t;t=todo.shift();){try{const one=await lonePoem(a,t);(S.one??={})[a.l+':'+t]=1;
@@ -1111,8 +1126,11 @@ async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes
   dedupe(a,poems).then(n=>{if(!live())return;busy.hidden=true;if(n)show_(poems.filter(x=>!S.dup[a.l+':'+x.t]))}).catch(()=>{busy.hidden=true})}
  if(!a.c.length&&(!tree||tree==='down'))box.append(el('p',{class:'mu'},'Poèmes déjà ouverts ou gardés. Les autres textes de sa page Wikisource sont dans « Par recueil ».'))}
 /* « Eliot » ramène aussi George Eliot : on écarte les pages où le même nom de famille est porté par quelqu'un d'autre */
-async function deLAuteur(a,titles){const last=a.n.split(' ').pop(),ini=norm(a.n)[0],re=new RegExp('((?:\\p{Lu}[\\p{L}.\'’-]*\\s+){1,3})'+last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','gu');
- const autre=txt=>{const names=[...txt.matchAll(re)].map(m=>norm(m[1]));return names.length>0&&!names.some(n=>n[0]===ini&&!/^(the|a|an|le|la|les|l|by|par|of|de|du|des|and|et|in)\b/.test(n))};
+/* un même nom de famille porté par quelqu'un d'autre (George Eliot, Christina Rossetti) : le prénom du texte n'est pas celui de l'auteur */
+function homonyme(a,txt){const last=a.n.split(' ').pop(),ini=norm(a.n)[0],re=new RegExp('((?:\\p{Lu}[\\p{L}.\'’-]*\\s+){1,3})'+last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','gu');
+ const names=[...txt.matchAll(re)].map(m=>norm(m[1])).filter(n=>n&&!/^(the|a|an|le|la|les|l|by|par|of|de|du|des|and|et|in|poems|poems of)\b/.test(n));
+ return names.length>0&&!names.some(n=>n[0]===ini)}
+async function deLAuteur(a,titles){const autre=t=>homonyme(a,t);
  const keep=new Set(titles.filter(t=>!autre(t)));
  for(let i=0;i<titles.length;i+=40){const lot=titles.slice(i,i+40).filter(t=>keep.has(t));if(!lot.length)continue;
   try{const j=await api(ws(a.l),{action:'query',prop:'revisions',rvprop:'content',rvslots:'main',titles:lot.join('|'),formatversion:2,redirects:1});
@@ -2034,7 +2052,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 94'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 95'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
