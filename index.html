@@ -100,6 +100,7 @@ const ensureLists=()=>{if(!S.v2){S.lists['À lire']??=[];S.v2=true;save()}};ensu
 function versApprendre(i){S.lists['À apprendre']??=[];if(!S.lists['À apprendre'].some(x=>x.l===i.l&&x.t===i.t))S.lists['À apprendre'].push({l:i.l,t:i.t,a:i.a,c:i.c})}
 if(!S.v3){Object.values(S.learn||{}).forEach(versApprendre);S.v3=true;save()}
 /* le premier rangement de Gemini était trop sévère : on rend ce qu'il avait écarté ou classé, il recommencera plus prudemment */
+if(!S.v5){S.gemJour={};S.v5=true;save()}
 if(!S.v4){Object.keys(S.gem||{}).forEach(k=>{delete S.hidden?.[k];delete S.kind?.[k]});S.gem={};S.gemJour={};S.v4=true;save()}
 const $=document.getElementById('v');
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e}
@@ -706,10 +707,20 @@ function boutonOriginal(item,zone,live){const a=byName(item.a);if(!a?.l||a.l===i
   catch(e){zone.replaceChildren(el('p',{class:'mu'},'Recherche impossible. Vérifiez la connexion.'))}b.disabled=false});return b}
 /* ---- ranger avec Gemini : il lit le début de chaque page et dit si c'est un poème, un recueil ou autre chose ---- */
 const resume=(wt,n=260)=>{const t=wt.replace(/\{\{[^{}]*\}\}/g,' ').replace(/\{\{[^{}]*\}\}/g,' ').replace(/<[^>]*>/g,' ').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/[=*#']+/g,' ').replace(/\s+/g,' ').trim();return t.slice(0,n)};
-async function rangerGemini(a,titles,etat){const depth=t=>t.split('/').length,aTrier=t=>!kindOf(a.l,t)&&!hidden(a.l,t)&&!S.gem?.[a.l+':'+t]&&!partsOf(a.l,t);
+/* vérifie, pour toutes les pages de la liste (même déjà classées), que l'en-tête ne nomme pas un homonyme */
+async function verifierAuteur(a,titles,etat){const k=t=>a.l+':'+t,todo=titles.filter(t=>!S.hom?.[k(t)]&&!hidden(a.l,t)&&!partsOf(a.l,t)&&!isPtr(t)&&!isPdb(t)&&!isPart(t));let ecartes=0;
+ for(let i=0;i<todo.length;i+=40){const lot=todo.slice(i,i+40);etat.textContent=`Vérification de l’auteur : ${i} sur ${todo.length}…`;
+  try{const j=await api(ws(a.l),{action:'query',prop:'revisions',rvprop:'content',rvslots:'main',titles:lot.join('|'),formatversion:2,redirects:1});
+   const redir=new Map((j.query?.redirects||[]).map(r=>[r.to,r.from]));S.hom??={};
+   await Promise.all((j.query?.pages||[]).map(async pg=>{const t=redir.get(pg.title)||pg.title,wt=pg.revisions?.[0]?.slots?.main?.content||'';let head=wt.slice(0,2500).replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1');
+    if(wt&&wt.length<900&&/<pages|\{\{:/.test(wt)){try{head+=' '+(await api(ws(a.l),{action:'parse',page:pg.title,prop:'text',disableeditsection:1})).parse.text['*'].replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1500)}catch(e){return}}
+    S.hom[k(t)]=1;if(homonyme(a,head)){(S.hidden??={})[k(t)]={a:a.n,l:a.l,t};ecartes++}}));
+   save()}catch(e){}}
+ if(ecartes){index.clear();save()}return ecartes}
+async function rangerGemini(a,titles,etat){const homs=await verifierAuteur(a,titles,etat);const depth=t=>t.split('/').length,aTrier=t=>!kindOf(a.l,t)&&!hidden(a.l,t)&&!S.gem?.[a.l+':'+t]&&!partsOf(a.l,t);
  /* les pages parentes d'abord : un volume de prose écarté entraîne tous ses chapitres */
  const todo=titles.filter(aTrier).sort((x,y)=>depth(x)-depth(y)).slice(0,200);
- let poems=0,books=0,autres=0,fait=0;
+ let poems=0,books=0,autres=homs,fait=0;
  const ecarte=t=>{const k=a.l+':'+t;S.gem??={};S.gem[k]=1;(S.hidden??={})[k]={a:a.n,l:a.l,t};autres++};
  const mots=t=>(t.match(/\S+/g)||[]).length;
  for(let i=0;i<todo.length;i+=25){
@@ -1119,7 +1130,7 @@ async function allPoems(a,box,live){const wait=el('p',{},'Chargement des poèmes
  show_(poems);box.append(busy,zone);
  if(geminiKey()){const etat=el('p',{class:'mu'}),go=btn('Ranger avec Gemini',async()=>{go.disabled=true;
    try{const titres=[...new Set([...poems.filter(x=>!isPtr(x.t)&&!isPdb(x.t)&&!isPart(x.t)).map(x=>x.t),...a.c])];const r=await rangerGemini(a,titres,etat);if(!live())return;
-    etat.textContent=`${r.poems} poème(s), ${r.books} recueil(s), ${r.autres} page(s) écartée(s) (rétablies dans les réglages).`+(r.reste?` Il en reste ${r.reste} : relancer.`:'');if(r.poems+r.books+r.autres)setTimeout(()=>live()&&draw(),1500)}
+    etat.textContent=`${r.poems} poème(s), ${r.books} recueil(s), ${r.autres} page(s) écartée(s) (rétablies dans les réglages).`+(r.reste?` Il en reste ${r.reste} : relancer.`:'');if(r.poems+r.books+r.autres||0)setTimeout(()=>live()&&draw(),1500)}
    catch(e){etat.textContent='Gemini : '+e.message}go.disabled=false});box.append(el('div',{class:'bar'},go),etat);
   S.gemJour??={};if(S.gemJour[a.l+':'+a.n]!==today()&&a.c.length+poems.length>0){S.gemJour[a.l+':'+a.n]=today();save();go.click()}}
  if((w=>new Set(w.map(x=>dupTitle(x.t,a))).size<w.length)(poems.filter(x=>!isPtr(x.t)))){busy.hidden=false;
@@ -2052,7 +2063,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 95'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 96'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
