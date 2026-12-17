@@ -754,7 +754,8 @@ async function veilleWikidata(a,live,muet){const k=a.l+':'+a.n;if(a.preview||vei
   const aVoir=[...w.recueils.map(r=>({...r,rec:true})),...w.poemes].filter(r=>!have.has(norm(r.t))&&!propre.has(norm(r.t))&&!(now-(vieux[norm(r.t)]??-99)<7)).slice(0,40);
   for(const r of aVoir){if(!live())break;
    try{const found=(await search(a.l,`${r.t} ${a.n.split(' ').pop()}`)).filter(t=>!hidden(a.l,t)),exact=found.find(t=>norm(short(t).replace(/\s*\(.*$/,''))===norm(r.t));essais[norm(r.t)]=now;
-    if(exact&&!a.c.includes(exact)&&!a.tr&&!poems.some(x=>x.t===exact)){a.c.push(exact);if(!r.rec)(S.kind??={})[a.l+':'+exact]='poem';ajoutes++;nouveaux.add(norm(r.t))}}catch(e){}}
+    let vrai=exact;if(exact){try{const pg=await page(a.l,exact,0,undefined,a.n);vrai=pg&&verseLike(pg)&&norm(short(pg.title))===norm(short(exact).replace(/\s*\(.*$/,''))?pg.title:(pg&&r.rec&&!estPageVersions(pg.doc.body.textContent)&&links(pg).sub.length?exact:null)}catch(e){vrai=null}}
+    if(vrai&&!a.c.includes(vrai)&&!a.tr&&!poems.some(x=>x.t===vrai)){const exact=vrai;a.c.push(exact);if(!r.rec)(S.kind??={})[a.l+':'+exact]='poem';ajoutes++;nouveaux.add(norm(r.t))}}catch(e){}}
   const presents=[...w.recueils,...w.poemes].filter(r=>have.has(norm(r.t))||propre.has(norm(r.t))).length+ajoutes,total=w.recueils.length+w.poemes.length;
   S.wd[k]={day:now,total,presents,ajoutes,ecartes:ecartesListe,essais,absents:[...w.recueils,...w.poemes].filter(r=>!have.has(norm(r.t))&&!propre.has(norm(r.t))&&!nouveaux.has(norm(r.t))&&essais[norm(r.t)]!==undefined).map(r=>r.t+(r.y?` (${r.y})`:''))};
   if(ajoutes)index.clear();save();if((ajoutes||ecartes)&&live()&&!muet)draw()}
@@ -837,7 +838,7 @@ const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append
 function collections(a,box,live){const q=el('input',{placeholder:'Un titre',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
  box.append(el('div',{class:'findbar'},q,btn('Chercher',go,'p')),el('h2',{},'Recueils'));
- veilleWikidata(a,live);verifierLivres(a,live);
+ veilleWikidata(a,live);verifierLivres(a,live);nettoyerVersions(a,live);
  a.c.filter(t=>kindOf(a.l,t)!=='poem'&&!hidden(a.l,t)).sort((x,y)=>(year(x)||9999)-(year(y)||9999)).forEach(t=>box.append(row(label(t).replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,''),null,()=>show(collection(a,t)),year(t))));
  if(!a.c.length)box.append(el('p',{class:'mu'},'Aucun recueil repéré. Ouvrez une œuvre ci-dessous puis touchez « Recueil » en bas de page.'));
  const more=el('div');box.append(more);works(a,more,live).then(()=>{if(live())box.append(ailleurs([a.l,'en','fr'],`"${a.n}"`)||'',autresSources(a,live),trierOeuvres(a,live))});
@@ -845,6 +846,18 @@ function collections(a,box,live){const q=el('input',{placeholder:'Un titre',type
  if(a.c.some(t=>!kindOf(a.l,t)&&!S.one?.[a.l+':'+t])&&!sorting){const busy=el('p',{class:'mu'},'Vérification des recueils…');more.before(busy);
   sortOut(a,a.c).then(n=>{busy.remove();if(n&&live()){box.replaceChildren();collections(a,box,live)}})}}
 const index=new Map();
+/* une page « Versions of … » n'est pas un poème : elle ne fait qu'aiguiller vers les éditions */
+const estPageVersions=wt=>!!wt&&wt.length<2500&&!/<poem|<poème/i.test(wt)&&(/\{\{\s*(versions|disambiguation|disambig|dab)\b/i.test(wt)||/\b(versions|editions) of\b/i.test(wt.slice(0,900)));
+let netVersions=new Set();
+async function nettoyerVersions(a,live){if(netVersions.has(a.l+':'+a.n))return;netVersions.add(a.l+':'+a.n);
+ let titres=[...a.c];try{titres.push(...(await everyPoem(a)).poems.map(x=>x.t))}catch(e){}
+ const todo=[...new Set(titres)].filter(t=>!S.chkv?.[a.l+':'+t]&&!hidden(a.l,t)&&!isPtr(t)&&!isPdb(t)&&!isPart(t)&&!livreManuel(a.l,t)&&!(S.kind?.[a.l+':'+t]&&!S.gem?.[a.l+':'+t]&&!S.wdk?.[a.l+':'+t]));let n=0;
+ for(let i=0;i<todo.length;i+=40){const lot=todo.slice(i,i+40);
+  try{const j=await api(ws(a.l),{action:'query',prop:'revisions',rvprop:'content',rvslots:'main',titles:lot.join('|'),formatversion:2,redirects:1});
+   const redir=new Map((j.query?.redirects||[]).map(r=>[r.to,r.from]));S.chkv??={};
+   (j.query?.pages||[]).forEach(pg=>{const t=redir.get(pg.title)||pg.title,wt=pg.revisions?.[0]?.slots?.main?.content||'';
+    if(!lot.includes(t))return;S.chkv[a.l+':'+t]=1;if(estPageVersions(wt)){(S.hidden??={})[a.l+':'+t]={a:a.n,l:a.l,t};n++}});save()}catch(e){}}
+ if(n){index.clear();save();if(live())draw()}}
 /* les « recueils » rangés par Gemini ou par défaut sont ouverts une fois pour voir si ce sont en réalité des poèmes */
 let verifLivres=new Set();
 async function verifierLivres(a,live){const todo=a.c.filter(t=>kindOf(a.l,t)==='book'&&!livreManuel(a.l,t)&&!S.chk?.[a.l+':'+t]&&!verifLivres.has(a.l+':'+t)&&!isPtr(t)&&!isPdb(t));if(!todo.length)return;
@@ -896,6 +909,7 @@ async function rangerGemini(a,titles,etat){const homs=await verifierAuteur(a,tit
   const pages=new Map((j.query?.pages||[]).map(p=>[p.title,p.revisions?.[0]?.slots?.main?.content||'']));
   const infos=[];
   await Promise.all(lot.map(async t=>{const wt=pages.get(t)??'';if(!wt||/^\s*#(redirect|redirection)/i.test(wt))return;
+   if(estPageVersions(wt))return ecarte(t);
    if(homonyme(a,wt.slice(0,2500).replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1')))return ecarte(t);
    let texte=resume(wt,99999),verse=/<poem|<poème|\{\{(vers|poem)/i.test(wt),liens=(wt.match(/\[\[/g)||[]).length;
    /* page qui ne fait qu'appeler d'autres pages : on lit le texte affiché */
@@ -933,6 +947,7 @@ async function rawContents(a,title,deep){const k=a.l+':'+a.n+':'+title;if(index.
  /* une page d'aiguillage ne vaut qu'un poème : la version de cet auteur */
  const raw=await page(a.l,title,2,undefined,a.n);
  if(raw){const many=HOMONYMS.test(raw.doc.body.textContent.slice(0,600))&&!raw.doc.querySelector('.poem,.prp-pages-output');
+  if(!many&&versionLink(raw.doc)&&!verseLike(raw)){(S.hidden??={})[a.l+':'+title]={a:a.n,l:a.l,t:title};save();index.set(k,[]);return[]}
   if(many||versionLink(raw.doc)){const all=links(raw).other.filter(t=>!WHOLE(t)),sur=lastName(a.n);
   const one=(many&&ownChoice(raw.doc,a))||all.find(t=>norm(t).split(' ').includes(sur))||(many?null:all[0]);if(one){const only=[{t:one,from:title}];index.set(k,only);return only}
   /* des homonymes, aucun de cet auteur : rien à montrer */
@@ -2268,7 +2283,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 119'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 120'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
