@@ -86,5 +86,9 @@
 [
 "rvsec",
 "https://en.wikisource.org/w/api.php?action=query&titles=Infant+Joy%7CKim%7CThe+Tyger&prop=revisions&rvprop=content&rvslots=main&rvsection=0&format=json&formatversion=2"
+],
+[
+"_nonce",
+"https://en.wikisource.org/w/api.php?action=query&meta=siteinfo&format=json&n=1797693285.1619966"
 ]
 ]
