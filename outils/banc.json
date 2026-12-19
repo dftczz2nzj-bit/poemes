@@ -1,5 +1,5 @@
 {
-"n": 1797693449.6952631,
+"n": 1797693956.0411372,
 "auteurs": [
 {
 "l": "fr",
@@ -111,10 +111,14 @@
 "n": "William Blake",
 "ouvrir": [
 "Infant Joy",
-"Laughing Song",
-"The Shepherd (Blake)",
-"London (Blake)",
-"A Poison Tree"
+"Holy Thursday (Blake, 1794)",
+"Ah, Sunflower",
+"The Echoing Green",
+"The Schoolboy",
+"Nurse's Song (Blake, 1789)",
+"The Lily",
+"Auguries of Innocence",
+"The Mental Traveller"
 ]
 },
 {
@@ -235,7 +239,11 @@
 {
 "l": "en",
 "w": "Author:Rudyard Kipling",
-"n": "Rudyard Kipling"
+"n": "Rudyard Kipling",
+"ouvrir": [
+"If—",
+"Recessional"
+]
 },
 {
 "l": "fr",

@@ -890,13 +890,15 @@ function natureDe(p,a){const wt=p.wt||'',cats=(p.cats||[]).map(c=>c.replace(/^[^
  if(cats.some(c=>NAT.coll.test(c)))return r('recueil','catégorie « recueil »');
  /* étendue du fac-similé : quelques pages pour un poème, des centaines pour un livre */
  const from=+(pg.match(/\bfrom\s*=\s*"?(\d+)/i)?.[1]||0),to=+(pg.match(/\bto\s*=\s*"?(\d+)/i)?.[1]||0),span=from&&to?to-from+1:0,sommaire=/header\s*=\s*"?sommaire|\binclude\s*=/i.test(pg)||(!!pg&&!from);
- const vers=/<poem\b|\{\{\s*(ppoem|poem|poème)\b/i.test(wt),liens=(wt.match(/\[\[\s*(\/|\.\.\/)[^\]]+\]\]/g)||[]).length+wt.split('[['+p.t+'/').length-1;
- if(poete&&!prosaique)return r(sommaire||span>40||liens>=3?'recueil':'poème','catégorie de poésie');
+ const corps=wt.replace(/\{\{\s*header\b[\s\S]*?\n\s*\}\}/i,''),dansVers=(corps.match(/<poem\b[\s\S]*?<\/poem>|\{\{\s*ppoem[\s\S]*?\}\}/gi)||[]).join('').length;
+ /* des vers, et qui font l'essentiel de la page (pas l'épigraphe d'une nouvelle) */
+ const vers=dansVers>0&&dansVers>=0.5*corps.replace(/\[\[(Category|Catégorie):[^\]]*\]\]|\{\{[^{}]*\}\}/gi,'').trim().length;
+ const liens=(corps.match(/\[\[\s*(\/|\.\.\/)[^\]]+\]\]/g)||[]).length+corps.split('[['+p.t+'/').length-1;
+ if(poete&&!prosaique)return r(sommaire||span>12||liens>=3||(!vers&&!span&&!/<poem|ppoem/i.test(corps))?'recueil':'poème','catégorie de poésie');
  if(prosaique&&!poete)return r(cats.some(c=>NAT.scene.test(c))?'théâtre':'prose','catégorie « '+cats.find(c=>NAT.prose.test(c))+' »');
  if(vers&&liens<3&&!sommaire)return r('poème','vers dans le texte');
- if(span&&span<=6&&vers)return r('poème','fac-similé court');
  if(span>40)return r('livre','fac-similé de '+span+' pages');
- return r('?','')}
+ return{...r('?',''),span,sommaire}}
 /* texte, catégories et existence de pages, 50 par requête ; seule la première section est lue */
 async function fichesDe(l,titles){const out=new Map();titles=[...new Set(titles)].filter(Boolean);
  for(let i=0;i<titles.length;i+=50){const lot=titles.slice(i,i+50);
@@ -909,18 +911,25 @@ const NATV=1,VISIBLE=new Set(['recueil','poème','livre','?']),CACHE_NAT=n=>S.na
 const natureOf=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?{n:x[0],c:x[1]||null,why:x[2]||''}:null};
 const tropLoin=t=>/\b(draft|brouillon|notebook|variante?s?|comparaison des éditions|texte entier|table des matières)\b/i.test(t);
 /* le texte derrière une page d'aiguillage : la recherche « intitle » trouve les pages qui portent le même titre, dans un recueil de préférence */
-async function resoudreNat(a,t){const base=short(t).replace(/\s*\([^)]*\)\s*$/,'').trim(),sur=a.n.split(' ').pop();if(!base)return null;
+const cle=t=>plat(short(t).replace(/\s*\([^)]*\)\s*$/,'')).replace(/^(the|a|an|le|la|les|l’|l')\s*/,'').replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1');
+async function resoudreNat(a,t,wt=''){const base=short(t).replace(/\s*\([^)]*\)\s*$/,'').trim(),sur=a.n.split(' ').pop();if(!base)return null;
  let found=[];try{found=await search(a.l,`intitle:"${base.replace(/"/g,'')}" ${sur}`)}catch(e){return null}
- const meme=x=>norm(short(x).replace(/\s*\([^)]*\)\s*$/,''))===norm(base);
+ const meme=x=>cle(x)===cle(base);
+ /* titres écrits autrement (« Ah! Sun-flower », « The Ecchoing Green ») : recherche ordinaire, puis les liens de la page */
+ if(!found.some(x=>x!==t&&meme(x)))try{found=[...found,...await search(a.l,`${base} ${sur}`)]}catch(e){}
+ const lies=[...wt.matchAll(/\[\[([^\]|#]+)/g)].map(m=>m[1].trim()).filter(x=>!/^[^ /]+:/.test(x));
+ found=[...found,...lies.filter(x=>meme(x))];
  let cands=found.filter(x=>x!==t&&meme(x)&&!tropLoin(x)&&!hidden(a.l,x)).slice(0,12);if(!cands.length)return null;
  const parents=cands.filter(x=>x.includes('/')).map(x=>x.slice(0,x.lastIndexOf('/')));
  const F=await fichesDe(a.l,[...cands,...parents]);
  const nat=x=>{const f=F.get(x);if(!f||f.missing)return null;let n=natureDe(f,a);
-  if(n.n==='?'&&x.includes('/')){const pp=F.get(x.slice(0,x.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?'poème':np,why:'d’après '+short(pp.t)}}
-  if(n.n==='?'&&x.includes('/'))n={n:'poème',why:'page d’un recueil'};return n};
+  if(n.n==='?'&&x.includes('/')){const pp=F.get(x.slice(0,x.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?(n.sommaire||n.span>12?'recueil':'poème'):np,why:'d’après '+short(pp.t)}}
+  if(n.n==='?'&&x.includes('/'))n=n.sommaire||n.span>12?{n:'recueil',why:'partie d’un recueil'}:{n:'poème',why:'page d’un recueil'};return n};
  const score=x=>{const n=nat(x);if(!n||['aiguillage','autre auteur','référence'].includes(n.n))return-1;let v=10;
   if(x.includes('/'))v+=5;if(NAT.revue.test(x)||/\b(RDDM|Revue)\b/.test(x))v-=4;const y=x.match(/\b(1[5-9]\d\d)\b/)?.[1];if(y)v+=2-(+y-1500)/1000;
-  if(/^(Œuvres|Works|Poems|Poésies|The poetical works|Poetical works|Life of|Collected)/i.test(x))v-=1;return v};
+  if(/^(Œuvres|Works|Poems|Poésies|The poetical works|Poetical works|Life of|Collected)/i.test(x))v-=1;
+  /* le recueil nommé par la page d'aiguillage (« Songs of Experience » pour Holy Thursday 1794) */
+  const chemin=plat(x);if(lies.some(l=>chemin.includes(plat(l.replace(/\s*\([^)]*\)\s*$/,''))+'/')))v+=3;return v};
  const best=cands.map(x=>[x,score(x)]).filter(x=>x[1]>=0).sort((x,y)=>y[1]-x[1])[0]?.[0];if(!best)return null;
  const n=nat(best);return{c:best,n:n.n,why:'texte trouvé : '+best}}
 /* nature des pages d'un auteur ; ce qui est déjà connu n'est pas redemandé */
@@ -928,10 +937,10 @@ async function natures(a,titles,{force=false,etat}={}){const k=t=>a.l+':'+t,todo
  if(todo.length){S.nat??={};const F=await fichesDe(a.l,[...todo,...todo.filter(t=>t.includes('/')).map(t=>t.slice(0,t.lastIndexOf('/')))]);
   const routes=[];
   for(const t of todo){const f=F.get(t);if(!f||f.missing)continue;let n=natureDe(f,a);
-   if(n.n==='?'&&t.includes('/')){const pp=F.get(t.slice(0,t.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?'poème':np,why:'d’après '+short(pp.t)}}
+   if(n.n==='?'&&t.includes('/')){const pp=F.get(t.slice(0,t.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?(n.sommaire||n.span>12?'recueil':'poème'):np,why:'d’après '+short(pp.t)}}
    S.nat[k(t)]=[n.n,'',n.why,NATV];if(n.n==='aiguillage')routes.push(t)}
   let i=0;for(const t of routes){if(etat)etat.textContent=`Pages d’aiguillage : ${++i} sur ${routes.length}…`;
-   const r=await resoudreNat(a,t).catch(()=>null);if(r)S.nat[k(t)]=['aiguillage',r.c,r.why+' ('+r.n+')',NATV,r.n]}
+   const r=await resoudreNat(a,t,F.get(t)?.wt).catch(()=>null);if(r)S.nat[k(t)]=['aiguillage',r.c,r.why+' ('+r.n+')',NATV,r.n]}
   save()}
  return new Map(titles.map(t=>[t,natureOf(a.l,t)]))}
 const natureCible=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?(x[0]==='aiguillage'?x[4]||'aiguillage':x[0]):null};
@@ -946,9 +955,14 @@ function appliquerNatures(a,all){let n=0;const k=t=>a.l+':'+t;S.natk??={};
   if(nonPoesie(x.n)){hide(t);return[t]}if(x.n==='poème')put(t,'poem');if(x.n==='recueil')put(t,'book');return[t]});
  a.c=[...new Set(a.c)];
  /* les recueils et poèmes de la page d'auteur, quelle que soit leur rubrique */
+ /* une seule édition par œuvre (« Les Fleurs du mal/1857 », « (1861) »…), et un poème déjà présent dans un recueil n'est pas repris d'une revue */
+ const oeuvre=t=>cle(t.split('/')[0].replace(/\s*\((?:[^()]*\d{4}[^()]*|éd[^()]*|RDDM[^()]*)\)/gi,''))+(t.includes('/')&&!/^(\d{4}|[ÉE]dition.*|éd\..*)$/i.test(short(t))?'/'+cle(short(t)):'');
+ const deja=new Set(a.c.map(oeuvre)),dejaPoeme=new Set(a.c.map(cle));
  (all||[]).forEach(x=>{const nat=natureOf(a.l,x.t);if(!nat||a.tr||S.natRetire?.[k(x.t)])return;let t=x.t,nn=nat.n;
   if(nn==='aiguillage'){if(!nat.c)return;t=nat.c;nn=natureCible(a.l,x.t)}
-  if((nn==='recueil'||nn==='poème')&&!a.c.includes(t)&&!hidden(a.l,t)){a.c.push(t);put(t,nn==='recueil'?'book':'poem');n++}});
+  if(!(nn==='recueil'||nn==='poème')||a.c.includes(t)||hidden(a.l,t))return;
+  if(nn==='recueil'&&deja.has(oeuvre(t)))return;if(nn==='poème'&&dejaPoeme.has(cle(t))&&!t.includes('/'))return;
+  deja.add(oeuvre(t));dejaPoeme.add(cle(t));a.c.push(t);put(t,nn==='recueil'?'book':'poem');n++});
  if(n){index.clear();save()}return n}
 let natEnCours=new Set();
 async function classerAuteur(a,all,live,{force=false,etat}={}){const key=a.l+':'+a.n;if(a.preview||natEnCours.has(key))return 0;
