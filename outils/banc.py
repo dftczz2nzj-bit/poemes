@@ -12,7 +12,7 @@ async def main():
         for a in cfg['auteurs']:
             c = await b.new_context(service_workers='block'); pg = await c.new_page(); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
-            await pg.goto('http://localhost:8765/index.html'); await pg.wait_for_timeout(1500)
+            await pg.goto('http://localhost:8765/essai/index.html'); await pg.wait_for_timeout(1500)
             t0 = time.time()
             try:
                 r = await pg.evaluate("""async ([l,w,n,ouvrir])=>{const a={n,l,w,c:[]};S.authors.push(a);save();
