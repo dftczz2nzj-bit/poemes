@@ -1,5 +1,5 @@
 {
-"n": 1797693956.0411372,
+"n": 1797694334.0570457,
 "auteurs": [
 {
 "l": "fr",
@@ -79,7 +79,12 @@
 {
 "l": "en",
 "w": "Author:Percy Bysshe Shelley",
-"n": "Percy Bysshe Shelley"
+"n": "Percy Bysshe Shelley",
+"ouvrir": [
+"Death (Shelley, 1)",
+"On Fanny Godwin",
+"Ozymandias"
+]
 },
 {
 "l": "fr",
@@ -96,8 +101,9 @@
 "w": "Auteur:Arthur Rimbaud",
 "n": "Arthur Rimbaud",
 "ouvrir": [
-"Poison perdu",
-"Ce qu’on dit au poète à propos de fleurs"
+"Illuminations",
+"Une saison en enfer",
+"Poison perdu"
 ]
 },
 {

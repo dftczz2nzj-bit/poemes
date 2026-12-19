@@ -156,12 +156,12 @@ const lienWs=(l,t)=>{if(!t||isPtr(t)||isPdb(t)||!/^[a-z-]{2,5}$/.test(l||''))ret
 async function search(l,q){const j=await api(ws(l),{action:'query',list:'search',srsearch:q,srnamespace:0,srlimit:40});return j.query.search.map(x=>x.title)}
 /* les fiches techniques de Wikidata (identifiants VIAF, GND…) ne sont pas du texte à lire */
 const FICHE=/Identifiant (VIAF|GND|Freebase|de la Bibliothèque)/;
-function unbox(doc){doc.querySelectorAll('[class*="infobox" i],[class*="databox" i]').forEach(e=>{if(!e.querySelector('.poem,.prp-pages-output'))e.remove()});
- [...(doc.querySelector('.mw-parser-output')||doc.body).children].forEach(e=>{if(FICHE.test(e.textContent)&&!e.querySelector('.poem,.prp-pages-output'))e.remove()});return doc}
+function unbox(doc){doc.querySelectorAll('[class*="infobox" i],[class*="databox" i]').forEach(e=>{if(!e.querySelector('.poem,.ws-poem,.prp-pages-output'))e.remove()});
+ [...(doc.querySelector('.mw-parser-output')||doc.body).children].forEach(e=>{if(FICHE.test(e.textContent)&&!e.querySelector('.poem,.ws-poem,.prp-pages-output'))e.remove()});return doc}
 /* « Versions of The Waste Land include: … » n'est qu'un aiguillage : on suit la première version */
 const VERSIONS=/\b(versions|editions) of\b[^:]{0,150}\b(include|are)\b|différentes (éditions|versions)|verschiedene (ausgaben|fassungen)|diverse (edizioni|versioni)|(varias|distintas) (ediciones|versiones)/i;
 const HOMONYMS=/may refer to|peut (désigner|faire référence)/i;
-function versionLink(doc){if(doc.querySelector('.poem,.prp-pages-output')||doc.querySelectorAll('br').length>2)return null;
+function versionLink(doc){if(doc.querySelector('.poem,.ws-poem,.prp-pages-output')||doc.querySelectorAll('br').length>2)return null;
  const text=doc.body.textContent.trim();if(text.length>1500||!(VERSIONS.test(text)||doc.querySelector('#disambiguation,.disambiguation,.wst-versions')))return null;
  for(const a of doc.querySelectorAll('li a[href^="/wiki/"]:not(.new)')){let t;try{t=decodeURIComponent(a.getAttribute('href').slice(6).split('#')[0]).replace(/_/g,' ')}catch(e){continue}
   if(!/^[^ /]+:(?! )/.test(t))return t}return null}
@@ -171,7 +171,7 @@ function hubLinks(doc,title){const out=[];doc.querySelectorAll('li a[href^="/wik
  const w=norm(short(title));return[...out.filter(t=>norm(short(t))===w),...out.filter(t=>norm(short(t))!==w)]}
 const ownTitle=(doc,title)=>{const w=norm(short(title));for(const a of doc.querySelectorAll('a[href^="/wiki/"]:not(.new)')){let t;try{t=decodeURIComponent(a.getAttribute('href').slice(6).split('#')[0]).replace(/_/g,' ')}catch(e){continue}if(!/^[^ /]+:(?! )/.test(t)&&t!==title&&norm(short(t))===w)return t}return null};
 /* page de poème : du vers, de longueur raisonnable, et dont le titre est celui qu'on cherche (pas une page de titre ni un sommaire) */
-const verseLike=d=>{const n=d?.doc.querySelector('.poem,.prp-pages-output');if(!n)return false;const t=n.textContent;return t.length<15000&&Math.max(t.trim().split('\n').filter(x=>x.trim()).length,n.querySelectorAll('br').length+1)>=4};
+const verseLike=d=>{const n=d?.doc.querySelector('.poem,.ws-poem,.prp-pages-output');if(!n)return false;const t=n.textContent;return t.length<15000&&Math.max(t.trim().split('\n').filter(x=>x.trim()).length,n.querySelectorAll('br').length+1)>=4};
 const aPoeme=(d,w)=>verseLike(d)&&(!w||norm(short(d.title))===norm(w));
 /* un poème est souvent derrière une ou deux pages d'aiguillage (versions, éditions, livre) : on essaie « page/titre » sous chaque lien, puis on descend d'un niveau */
 async function resoudre(l,title,doc,docTitle,who,depth,nom){const w=short(title),liens=hubLinks(doc,docTitle),ok=d=>aPoeme(d,w);
@@ -192,7 +192,7 @@ async function page(l,title,hop=0,who,nom){const nat=natureOf(l,title);if(nat?.n
  return r}
 async function page_(l,title,hop=0,who){const j=await api(ws(l),{action:'parse',page:title,prop:'text',redirects:1,disableeditsection:1});
  if(j.error)return null;const found={title:j.parse.title,doc:unbox(new DOMParser().parseFromString(j.parse.text['*'],'text/html'))};
- const many=who?.n&&HOMONYMS.test(found.doc.body.textContent.slice(0,600))&&!found.doc.querySelector('.poem,.prp-pages-output');
+ const many=who?.n&&HOMONYMS.test(found.doc.body.textContent.slice(0,600))&&!found.doc.querySelector('.poem,.ws-poem,.prp-pages-output');
  const next=hop<3&&(versionLink(found.doc)||(many&&ownChoice(found.doc,who)));return(next&&next!==found.title&&await page_(l,next,hop+1,who))||found}
 function links(p){const seen=new Set(),sub=[],other=[];
  p.doc.querySelectorAll('a[href^="/wiki/"]:not(.new)').forEach(a=>{let t;try{t=decodeURIComponent(a.getAttribute('href').slice(6).split('#')[0]).replace(/_/g,' ')}catch(e){return}
@@ -305,16 +305,16 @@ function ownChoice(doc,a){const sur=lastName(a.n);for(const li of doc.querySelec
   const link=[...li.querySelectorAll('a[href^="/wiki/"]:not(.new)')].map(hrefTitle).find(t=>t&&!/^[^ /]+:(?! )/.test(t));if(link)return link}return null}
 function ownLinks(list,a){const sur=lastName(a.n),named=t=>t.match(/\(([^()«»]+)\)\s*$/)?.[1],mine=t=>norm(named(t)||'').split(' ').includes(sur);
  return list.some(mine)?list.filter(t=>!named(t)||mine(t)||/^\d{4}$/.test(named(t))):list}
-async function everyPoem(a){const r=await Promise.allSettled(a.c.map(t=>contents(a,t)));
+async function everyPoem(a){const liste=a.c.filter(t=>!hidden(a.l,t)),r=await Promise.allSettled(liste.map(t=>contents(a,t)));
  /* les refusées sont redemandées une à une */
- for(let i=0,bad=0;i<r.length&&bad<3;i++)if(r[i].status==='rejected'){try{r[i]={status:'fulfilled',value:await contents(a,a.c[i])};bad=0}catch(e){bad++}}
+ for(let i=0,bad=0;i<r.length&&bad<3;i++)if(r[i].status==='rejected'){try{r[i]={status:'fulfilled',value:await contents(a,liste[i])};bad=0}catch(e){bad++}}
  const seen=new Map();r.flatMap(x=>x.value||[]).forEach(x=>{if(!/\/(Texte entier|Table des matières|Contents)$/i.test(x.t))seen.set(x.t,x)});
  /* les poèmes déjà lus ou gardés dans une liste comptent aussi, même hors de tout recueil */
  knownPoems(a).forEach(x=>{if(!seen.has(x.t))seen.set(x.t,x)});
  [...seen.keys()].forEach(t=>{const kept=S.dup?.[a.l+':'+t];if(kept&&seen.has(kept))seen.delete(t)});
  const ws=[...seen.values()],have=new Set(seen.keys());let all=[...ws,...(await pdbExtra(a,ws)).filter(x=>!have.has(x.t))].filter(x=>!WHOLE(x.t)),tree=null;
  try{const t=await ptrAuthor(a);if(t){all=ptrMerge(a,all,t);tree=t.poems.length}else if(githubKey()&&PTR_LANGS.includes(a.l)&&a.w&&!(await ptrIndex())[a.l+':'+a.w]){tree='wait';robotSoon()}}catch(e){tree='down'}
- return{tree,poems:all,failed:a.c.filter((t,i)=>r[i].status==='rejected')}}
+ return{tree,poems:all.filter(x=>!nonPoesie(natureCible(a.l,x.t))),failed:liste.filter((t,i)=>r[i].status==='rejected')}}
 
 function knownPoems(a){const mine=n=>n&&norm(n)===norm(a.n),out=new Map();
  const take=(t,from)=>{if(!out.has(t)&&!hidden(a.l,t)&&kindOf(a.l,t)!=='book'&&!partsOf(a.l,t))out.set(t,{t,from:from||t})};
@@ -889,12 +889,13 @@ function natureDe(p,a){const wt=p.wt||'',cats=(p.cats||[]).map(c=>c.replace(/^[^
  const poete=cats.some(c=>NAT.poem.test(c)),prosaique=cats.some(c=>NAT.prose.test(c)&&!/po[eè]m|poetry|poésie|vers\b/i.test(c));
  if(cats.some(c=>NAT.coll.test(c)))return r('recueil','catégorie « recueil »');
  /* étendue du fac-similé : quelques pages pour un poème, des centaines pour un livre */
- const from=+(pg.match(/\bfrom\s*=\s*"?(\d+)/i)?.[1]||0),to=+(pg.match(/\bto\s*=\s*"?(\d+)/i)?.[1]||0),span=from&&to?to-from+1:0,sommaire=/header\s*=\s*"?sommaire|\binclude\s*=/i.test(pg)||(!!pg&&!from);
+ const from=+(pg.match(/\bfrom\s*=\s*"?(\d+)/i)?.[1]||0),to=+(pg.match(/\bto\s*=\s*"?(\d+)/i)?.[1]||0),span=from&&to?to-from+1:0,sommaire=/header\s*=\s*"?sommaire/i.test(pg)||(!!pg&&!from&&!/\b(include|onlysection|fromsection)\s*=/i.test(pg));
  const corps=wt.replace(/\{\{\s*header\b[\s\S]*?\n\s*\}\}/i,''),dansVers=(corps.match(/<poem\b[\s\S]*?<\/poem>|\{\{\s*ppoem[\s\S]*?\}\}/gi)||[]).join('').length;
  /* des vers, et qui font l'essentiel de la page (pas l'épigraphe d'une nouvelle) */
  const vers=dansVers>0&&dansVers>=0.5*corps.replace(/\[\[(Category|Catégorie):[^\]]*\]\]|\{\{[^{}]*\}\}/gi,'').trim().length;
  const liens=(corps.match(/\[\[\s*(\/|\.\.\/)[^\]]+\]\]/g)||[]).length+corps.split('[['+p.t+'/').length-1;
- if(poete&&!prosaique)return r(sommaire||span>12||liens>=3||(!vers&&!span&&!/<poem|ppoem/i.test(corps))?'recueil':'poème','catégorie de poésie');
+ const toc=!vers&&!pg&&!/<poem|ppoem/i.test(corps)&&(corps.match(/\[\[[^\]:]+\]\]/g)||[]).length>=6,livre=cats.some(c=>/^(Livres|Books)$/i.test(c));
+ if(poete&&!prosaique)return r(sommaire||span>12||liens>=3||toc||livre?'recueil':'poème','catégorie de poésie');
  if(prosaique&&!poete)return r(cats.some(c=>NAT.scene.test(c))?'théâtre':'prose','catégorie « '+cats.find(c=>NAT.prose.test(c))+' »');
  if(vers&&liens<3&&!sommaire)return r('poème','vers dans le texte');
  if(span>40)return r('livre','fac-similé de '+span+' pages');
@@ -912,7 +913,7 @@ const natureOf=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?{n:x[0],c:
 const tropLoin=t=>/\b(draft|brouillon|notebook|variante?s?|comparaison des éditions|texte entier|table des matières)\b/i.test(t);
 /* le texte derrière une page d'aiguillage : la recherche « intitle » trouve les pages qui portent le même titre, dans un recueil de préférence */
 const cle=t=>plat(short(t).replace(/\s*\([^)]*\)\s*$/,'')).replace(/^(the|a|an|le|la|les|l’|l')\s*/,'').replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1');
-async function resoudreNat(a,t,wt=''){const base=short(t).replace(/\s*\([^)]*\)\s*$/,'').trim(),sur=a.n.split(' ').pop();if(!base)return null;
+async function resoudreNat(a,t,wt='',depth=0){const base=short(t).replace(/\s*\([^)]*\)\s*$/,'').trim(),sur=a.n.split(' ').pop();if(!base)return null;
  let found=[];try{found=await search(a.l,`intitle:"${base.replace(/"/g,'')}" ${sur}`)}catch(e){return null}
  const meme=x=>cle(x)===cle(base);
  /* titres écrits autrement (« Ah! Sun-flower », « The Ecchoing Green ») : recherche ordinaire, puis les liens de la page */
@@ -930,8 +931,12 @@ async function resoudreNat(a,t,wt=''){const base=short(t).replace(/\s*\([^)]*\)\
   if(/^(Œuvres|Works|Poems|Poésies|The poetical works|Poetical works|Life of|Collected)/i.test(x))v-=1;
   /* le recueil nommé par la page d'aiguillage (« Songs of Experience » pour Holy Thursday 1794) */
   const chemin=plat(x);if(lies.some(l=>chemin.includes(plat(l.replace(/\s*\([^)]*\)\s*$/,''))+'/')))v+=3;return v};
- const best=cands.map(x=>[x,score(x)]).filter(x=>x[1]>=0).sort((x,y)=>y[1]-x[1])[0]?.[0];if(!best)return null;
- const n=nat(best);return{c:best,n:n.n,why:'texte trouvé : '+best}}
+ const best=cands.map(x=>[x,score(x)]).filter(x=>x[1]>=0).sort((x,y)=>y[1]-x[1])[0]?.[0];
+ if(!best){const autre=cands.find(x=>x!==t&&nat(x)?.n==='aiguillage');if(autre&&depth<1){const f=F.get(autre);return resoudreNat(a,autre,f?.wt||'',depth+1)}return null}
+ let n=nat(best);
+ /* un « poème » qui a des sous-pages est un recueil (Illuminations, Une saison en enfer) */
+ if(n.n==='poème'){try{const j=await api(ws(a.l),{action:'query',list:'allpages',apprefix:best+'/',apnamespace:0,aplimit:2,formatversion:2});if(j.query?.allpages?.length>1)n={n:'recueil'}}catch(e){}}
+ return{c:best,n:n.n,why:'texte trouvé : '+best}}
 /* nature des pages d'un auteur ; ce qui est déjà connu n'est pas redemandé */
 async function natures(a,titles,{force=false,etat}={}){const k=t=>a.l+':'+t,todo=[...new Set(titles)].filter(t=>t&&!isPtr(t)&&!isPdb(t)&&!isPart(t)&&(force||!natureOf(a.l,t)));
  if(todo.length){S.nat??={};const F=await fichesDe(a.l,[...todo,...todo.filter(t=>t.includes('/')).map(t=>t.slice(0,t.lastIndexOf('/')))]);
@@ -1070,7 +1075,7 @@ async function rawContents(a,title,deep){const k=a.l+':'+a.n+':'+title;if(index.
  if(kindOf(a.l,title)==='poem')return[{t:title,from:title}];
  /* une page d'aiguillage ne vaut qu'un poème : la version de cet auteur */
  const raw=await page(a.l,title,2,undefined,a.n);
- if(raw){const many=HOMONYMS.test(raw.doc.body.textContent.slice(0,600))&&!raw.doc.querySelector('.poem,.prp-pages-output');
+ if(raw){const many=HOMONYMS.test(raw.doc.body.textContent.slice(0,600))&&!raw.doc.querySelector('.poem,.ws-poem,.prp-pages-output');
   if(!many&&versionLink(raw.doc)&&!verseLike(raw)){(S.hidden??={})[a.l+':'+title]={a:a.n,l:a.l,t:title};save();index.set(k,[]);return[]}
   if(many||versionLink(raw.doc)){const all=links(raw).other.filter(t=>!WHOLE(t)),sur=lastName(a.n);
   const one=(many&&ownChoice(raw.doc,a))||all.find(t=>norm(t).split(' ').includes(sur))||(many?null:all[0]);if(one){const only=[{t:one,from:title}];index.set(k,only);return only}
