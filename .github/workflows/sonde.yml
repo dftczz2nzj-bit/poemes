@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['outils/sonde.py', '.github/workflows/sonde.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency: sonde
 jobs:
   sonder:
@@ -20,8 +20,13 @@ jobs:
         env:
           LANG_WS: ${{ matrix.lang }}
         run: python3 outils/sonde.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sonde-${{ matrix.lang }}
-          path: sortie
-          retention-days: 7
+      - name: Enregistrer sur une branche
+        run: |
+          git config user.name 'robot sonde'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv sortie /tmp/sortie
+          git checkout -q --orphan tmp
+          git rm -rfq .
+          mv /tmp/sortie sortie
+          git add sortie && git commit -qm "Sonde ${{ matrix.lang }}"
+          git push -qf origin HEAD:sonde-${{ matrix.lang }}
