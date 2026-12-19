@@ -1,0 +1,90 @@
+[
+[
+"s1:Infant Joy",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Infant+Joy%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:Infant Joy",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22Infant+Joy%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:Laughing Song",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Laughing+Song%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:Laughing Song",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22Laughing+Song%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:The Shepherd",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22The+Shepherd%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:The Shepherd",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22The+Shepherd%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:London",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22London%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:London",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22London%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:A Poison Tree",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22A+Poison+Tree%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:A Poison Tree",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22A+Poison+Tree%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:The Tyger",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22The+Tyger%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:The Tyger",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22The+Tyger%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:Holy Thursday",
+"https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Holy+Thursday%22+Blake&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s2:Holy Thursday",
+"https://en.wikisource.org/w/api.php?action=query&generator=search&gsrsearch=intitle%3A%22Holy+Thursday%22+Blake&gsrlimit=30&prop=categories%7Cinfo&cllimit=max&format=json&formatversion=2"
+],
+[
+"s1:Poison perdu",
+"https://fr.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Poison+perdu%22&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s1:Emmeline",
+"https://fr.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Emmeline%22&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s1:Il ne faut jurer de rien",
+"https://fr.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Il+ne+faut+jurer+de+rien%22&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s1:Illuminations",
+"https://fr.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Illuminations%22&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"s1:Ce qu’on dit au poète à propos de fleurs",
+"https://fr.wikisource.org/w/api.php?action=query&list=search&srsearch=intitle%3A%22Ce+qu%E2%80%99on+dit+au+po%C3%A8te+%C3%A0+propos+de+fleurs%22&srlimit=30&srprop=&format=json&formatversion=2"
+],
+[
+"parse:Songs of Innocence",
+"https://en.wikisource.org/w/api.php?action=parse&page=Songs+of+Innocence&prop=links%7Cwikitext&format=json&formatversion=2"
+],
+[
+"parse:Infant Joy",
+"https://en.wikisource.org/w/api.php?action=parse&page=Infant+Joy&prop=links%7Cwikitext&format=json&formatversion=2"
+],
+[
+"rvsec",
+"https://en.wikisource.org/w/api.php?action=query&titles=Infant+Joy%7CKim%7CThe+Tyger&prop=revisions&rvprop=content&rvslots=main&rvsection=0&format=json&formatversion=2"
+]
+]

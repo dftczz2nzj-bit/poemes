@@ -1,0 +1,20 @@
+name: Requêtes
+on:
+  push:
+    branches: [main]
+    paths: ['outils/requetes.json']
+permissions:
+  contents: write
+concurrency: requetes
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 outils/requetes.py
+      - run: |
+          git config user.name 'robot requêtes'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv reponses /tmp/r && git checkout -q --orphan tmp && git rm -rfq . && mv /tmp/r reponses
+          git add reponses && git commit -qm réponses && git push -qf origin HEAD:reponses
