@@ -19,9 +19,10 @@ async def main():
                  const all=await authorWorks(a);const avant=[...a.c];await classerAuteur(a,all,()=>true,{force:true});
                  const nat={};for(const[k,v]of Object.entries(S.nat||{}))nat[k.slice(l.length+1)]=v;
                  const essais={};for(const t of ouvrir){try{const p=await page(l,t,0,{n},n);essais[t]=p?[p.title,!!p.doc.querySelector('.poem,.prp-pages-output'),p.doc.body.textContent.trim().slice(0,160)]:null}catch(e){essais[t]='erreur '+e.message}}
-                 let ui='',poemes=null;if(ouvrir.length){show(author(a));await new Promise(f=>setTimeout(f,8000));ui=document.querySelector('main,#app,body').innerText.slice(0,6000);
+                 let ui='',poemes=null;if(ouvrir.length){show(author(a));for(let i=0;i<90&&!S.wd?.[l+':'+n];i++)await new Promise(f=>setTimeout(f,1000));await new Promise(f=>setTimeout(f,3000));ui=document.querySelector('main,#app,body').innerText.slice(0,6000);
                   try{const e=await everyPoem(a);poemes={n:e.poems.length,ex:e.poems.slice(0,400).map(x=>x.t)}}catch(e){poemes='erreur '+e.message}}
-                 return{ui,poemes,liens:all.map(x=>[x.t,x.section]),c:a.c,kind:Object.fromEntries(Object.entries(S.kind||{}).map(([k,v])=>[k.slice(l.length+1),v])),cache:Object.keys(S.hidden||{}).map(k=>k.slice(l.length+1)),nat,essais}}""",
+                 const nat2={};for(const[k,v]of Object.entries(S.nat||{}))nat2[k.slice(l.length+1)]=v;
+                 return{ui,poemes,nat2,wd:S.wd?.[l+':'+n],c2:[...a.c],liens:all.map(x=>[x.t,x.section]),c:a.c,kind:Object.fromEntries(Object.entries(S.kind||{}).map(([k,v])=>[k.slice(l.length+1),v])),cache:Object.keys(S.hidden||{}).map(k=>k.slice(l.length+1)),nat,essais}}""",
                     [a['l'], a['w'], a['n'], a.get('ouvrir', [])])
             except Exception as e:
                 r = {'erreur': str(e)}
