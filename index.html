@@ -960,7 +960,9 @@ function natureDe(p,a,sansAiguillage){const wt=p.wt||'',cats=(p.cats||[]).map(c=
 /* vers ou prose ? une page du milieu du fac-similé suffit : des lignes courtes et nombreuses, ou de longs paragraphes */
 function versOuProse(txt){const t=txt.replace(/<noinclude>[\s\S]*?<\/noinclude>/g,'').replace(/\{\{[^{}]*\}\}/g,'').replace(/<[^>]+>/g,'\n');
  if(/<poem/i.test(txt))return'vers';const l=t.split('\n').map(x=>x.trim()).filter(x=>x.length>2);if(l.length<6)return null;
- const m=[...l].map(x=>x.length).sort((a,b)=>a-b)[l.length>>1];return m<60&&l.length>=12?'vers':m>140?'prose':null}
+ /* les lignes d'un scan de prose continuent la phrase (minuscule en tête) ; un vers commence par une capitale */
+ const m=[...l].map(x=>x.length).sort((a,b)=>a-b)[l.length>>1],maj=l.filter(x=>/^[«"“—–\-\s']*\p{Lu}/u.test(x)).length/l.length;
+ return m>140||maj<.5?'prose':l.length>=10&&maj>=.8&&m<70?'vers':null}
 async function sonderScans(l,cas){const pages=new Map();cas.forEach(([t,sc])=>{if(!sc?.idx||!sc.from)return;const mid=Math.round(((sc.to||sc.from)+sc.from)/2);pages.set(t,'Page:'+sc.idx+'/'+mid)});
  const F=await fichesDe(l,[...pages.values()],true).catch(()=>new Map()),out=new Map();
  pages.forEach((p,t)=>{const f=F.get(p);if(f&&!f.missing){const v=versOuProse(f.wt);if(v)out.set(t,v)}});return out}
@@ -972,7 +974,7 @@ async function fichesDe(l,titles,entier){const out=new Map();titles=[...new Set(
   (j.query?.pages||[]).forEach(pg=>{let t=pg.title;while(red.has(t)&&!lot.includes(t))t=red.get(t);
    out.set(t,{t,title:pg.title,missing:!!pg.missing,wt:pg.revisions?.[0]?.slots?.main?.content||'',cats:(pg.categories||[]).map(c=>c.title)})})}
  return out}
-const NATV=2,VISIBLE=new Set(['recueil','poème','livre','?']),CACHE_NAT=n=>S.nat?.[n];
+const NATV=3,VISIBLE=new Set(['recueil','poème','livre','?']),CACHE_NAT=n=>S.nat?.[n];
 const natureOf=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?{n:x[0],c:x[1]||null,why:x[2]||''}:null};
 const tropLoin=t=>/\b(draft|brouillon|notebook|variante?s?|comparaison des éditions|texte entier|table des matières)\b/i.test(t);
 /* le texte derrière une page d'aiguillage : la recherche « intitle » trouve les pages qui portent le même titre, dans un recueil de préférence */
@@ -2491,7 +2493,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 129'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 130'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
