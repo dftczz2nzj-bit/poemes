@@ -868,16 +868,19 @@ const NAT={
  prose:/essai|essay|roman\b|romans|novel|nouvelle|short stor|contes?\b|théâtre|plays?\b|drama|comed|comédie|tragéd|tragedy|pièces?\b|articles?\b|letters|lettres|correspondance|discours|speech|sermon|critique|criticism|salons|mémoires|memoir|^prose|histoire|history|philosoph|théolog|theolog|maximes|préface|preface|fiction|mystery|récits?\b|biographies|journalism|reviews|politique|politics|socialisme|économie|economics|travel|voyages/i,
  scene:/th[eé][aâ]tre|plays?\b|drama|comed|comédie|tragéd|tragedy|pièces?\b/i,
  revue:/revue|review|journal|mercure|cahiers|figaro|magazine|gazette|monde|times|living age|athenaeum|artiste|illustration|bulletin|annales/i};
+/* un modèle entier, accolades équilibrées : {{header … }} se ferme parfois sur la même ligne que le dernier champ */
+function modele(wt,nom){const m=new RegExp('\\{\\{\\s*'+nom+'\\b','i').exec(wt);if(!m)return null;let d=0;
+ for(let i=m.index;i<wt.length-1;i++){if(wt[i]==='{'&&wt[i+1]==='{'){d++;i++}else if(wt[i]==='}'&&wt[i+1]==='}'){d--;i++;if(!d)return wt.slice(m.index,i+1)}}return wt.slice(m.index)}
 const plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function natureDe(p,a){const wt=p.wt||'',cats=(p.cats||[]).map(c=>c.replace(/^[^:]+:/,'')),nom=plat(a.n),sur=nom.split(' ').pop(),r=(n,why)=>({n,why});
  if(cats.some(c=>NAT.route.test(c))||NAT.routeWt.test(wt.slice(0,800)))return r('aiguillage','page d’aiguillage');
  if(NAT.refWt.test(wt)||cats.some(c=>NAT.ref.test(c)&&!/po[eè]m|poetry|poésie/i.test(c)))return r('référence','encyclopédie ou dictionnaire');
  /* écrit par un autre : en-tête anglais, ou fac-similé d'un autre auteur */
- const h=wt.match(/\{\{\s*header\b([\s\S]*?)\n\s*\}\}/i)?.[1]||'',champ=k=>(h.match(new RegExp('\\|\\s*'+k+'\\s*=([^|\\n]*(?:\\[\\[[^\\]]*\\]\\][^|\\n]*)*)','i'))?.[1]||'').trim();
+ const h=(modele(wt,'header')||'').replace(/\}\}$/,''),champ=k=>(h.match(new RegExp('\\|\\s*'+k+'\\s*=([^|\\n]*(?:\\[\\[[^\\]]*\\]\\][^|\\n]*)*)','i'))?.[1]||'').trim();
  if(h){const au=plat(['author','override_author','author1','author2','contributor'].map(champ).join(' ')),tr=plat(champ('translator')+' '+champ('override_translator'));
   if(au.trim()&&!au.includes(sur)&&tr.includes(sur))return r('traduction','traduit par l’auteur');
   if(au.trim()&&!au.includes(sur)&&!/various|anonymous|unknown/.test(au))return r('autre auteur','écrit par '+au.replace(/\[\[[^|\]]*\|?|\]\]/g,'').trim().slice(0,40))}
- const pg=wt.match(/<pages\b[^>]*>/i)?.[0]||'',idx=plat(pg.match(/index\s*=\s*"([^"]*)"/i)?.[1]||''),pa=plat(pg.match(/auteur\s*=\s*"([^"]*)"/i)?.[1]||'');
+ const pg=wt.match(/<pages\b[^>]*>/i)?.[0]||(wt.match(/\{\{\s*#tag:pages\s*\|[^}]*\}\}/i)?.[0]||'').replace(/\|(\w+)=([^|}]*)/g,' $1="$2"'),idx=plat(pg.match(/index\s*=\s*"([^"]*)"/i)?.[1]||''),pa=plat(pg.match(/auteur\s*=\s*"([^"]*)"/i)?.[1]||'');
  const parMoi=cats.some(c=>{const x=plat(c);return x.endsWith(' de '+nom)||x.endsWith(' d’'+nom)||x.endsWith(" d'"+nom)||x.endsWith(' of '+nom)});
  if(pa&&!pa.includes(sur))return r('autre auteur','écrit par '+pa.replace(/\[\[[^|\]]*\|?|\]\]/g,'').slice(0,40));
  if(idx.includes(sur)&&/trad/.test(idx)&&!idx.split(' - ')[0].includes(sur))return r('traduction','traduit par l’auteur');
@@ -890,7 +893,7 @@ function natureDe(p,a){const wt=p.wt||'',cats=(p.cats||[]).map(c=>c.replace(/^[^
  if(cats.some(c=>NAT.coll.test(c)))return r('recueil','catégorie « recueil »');
  /* étendue du fac-similé : quelques pages pour un poème, des centaines pour un livre */
  const from=+(pg.match(/\bfrom\s*=\s*"?(\d+)/i)?.[1]||0),to=+(pg.match(/\bto\s*=\s*"?(\d+)/i)?.[1]||0),span=from&&to?to-from+1:0,sommaire=/header\s*=\s*"?sommaire/i.test(pg)||(!!pg&&!from&&!/\b(include|onlysection|fromsection)\s*=/i.test(pg));
- const corps=wt.replace(/\{\{\s*header\b[\s\S]*?\n\s*\}\}/i,''),dansVers=(corps.match(/<poem\b[\s\S]*?<\/poem>|\{\{\s*ppoem[\s\S]*?\}\}/gi)||[]).join('').length;
+ const corps=wt.replace(modele(wt,'header')||'\u0000',''),dansVers=(corps.match(/<poem\b[\s\S]*?<\/poem>|\{\{\s*ppoem[\s\S]*?\}\}/gi)||[]).join('').length;
  /* des vers, et qui font l'essentiel de la page (pas l'épigraphe d'une nouvelle) */
  const vers=dansVers>0&&dansVers>=0.5*corps.replace(/\[\[(Category|Catégorie):[^\]]*\]\]|\{\{[^{}]*\}\}/gi,'').trim().length;
  const liens=(corps.match(/\[\[\s*(\/|\.\.\/)[^\]]+\]\]/g)||[]).length+corps.split('[['+p.t+'/').length-1;
