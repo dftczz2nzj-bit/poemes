@@ -2,7 +2,7 @@ name: Requêtes
 on:
   push:
     branches: [main]
-    paths: ['outils/requetes.json']
+    paths: ['outils/requetes.json', 'outils/requetes.py']
 permissions:
   contents: write
 concurrency: requetes
