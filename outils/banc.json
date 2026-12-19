@@ -1,5 +1,5 @@
 {
-"n": 1797694709.5124228,
+"n": 1797695121.2359495,
 "auteurs": [
 {
 "l": "fr",
@@ -69,7 +69,12 @@
 {
 "l": "en",
 "w": "Author:William Shakespeare (1564-1616)",
-"n": "William Shakespeare"
+"n": "William Shakespeare",
+"ouvrir": [
+"King Lear",
+"The Sonnets",
+"Sonnet 18 (Shakespeare)"
+]
 },
 {
 "l": "fr",
