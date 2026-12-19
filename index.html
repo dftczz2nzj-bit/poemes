@@ -14,7 +14,7 @@
 body{margin:0;min-height:100vh;--page:color-mix(in srgb,var(--lv,var(--bg)) 50%,var(--bg));background:var(--page);color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
 h1{font:600 1.8824rem/1.2 var(--serif);margin:14px 0 4px}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
-details.fold{margin:2px 0}.charge{display:flex;flex-direction:column;align-items:center;gap:4px;margin:18px 0;font-style:italic;font-family:var(--serif)}.vues{margin:8px 0}.lettre{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--ac);font-size:.8rem;letter-spacing:.14em;margin:10px 0 2px;padding:3px 0}.rail{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;z-index:5;touch-action:none;padding:6px 2px}.rail b{font:600 .72rem/1.35 system-ui;color:var(--ac);text-align:center;width:18px}details.siecle>summary{font-size:.8rem;letter-spacing:.08em;font-variant:small-caps;font-size:.95rem;margin:12px 0 4px;padding:6px 10px;border-radius:8px;list-style:none;cursor:pointer}details.siecle>summary::before{content:'▸ ';}details.siecle[open]>summary::before{content:'▾ '}.prow .deb{display:block;font-style:italic;font-size:.88em;opacity:.75;margin-top:2px}.debut{font-style:italic;opacity:.75;margin:-6px 0 10px}.wsl{font-size:.8rem;text-align:center;margin:18px 0 6px;opacity:.7}.wsl a{color:var(--mu)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tags button{padding:6px 11px;font-size:.9rem;border-radius:12px}.tags button.mien{border-color:var(--ac);color:var(--ac)}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
+details.fold{margin:2px 0}.bar.tabs.langs{flex-wrap:nowrap;gap:2px}.bar.tabs.langs button{flex:1 1 0;min-width:0;padding:6px 0}.bar.tabs.langs .flag{width:24px}.auteurs .row{padding:7px 14px;margin:5px 0;gap:10px}.auteurs .row small,.auteurs .row .mu{font-size:.85em}.auteurs .lettre{margin:6px 0 0}.charge{display:flex;flex-direction:column;align-items:center;gap:4px;margin:18px 0;font-style:italic;font-family:var(--serif)}.vues{margin:8px 0}.lettre{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--ac);font-size:.8rem;letter-spacing:.14em;margin:10px 0 2px;padding:3px 0}.rail{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;z-index:5;touch-action:none;padding:6px 2px}.rail b{font:600 .72rem/1.35 system-ui;color:var(--ac);text-align:center;width:18px}details.siecle>summary{font-size:.8rem;letter-spacing:.08em;font-variant:small-caps;font-size:.95rem;margin:12px 0 4px;padding:6px 10px;border-radius:8px;list-style:none;cursor:pointer}details.siecle>summary::before{content:'▸ ';}details.siecle[open]>summary::before{content:'▾ '}.prow .deb{display:block;font-style:italic;font-size:.88em;opacity:.75;margin-top:2px}.debut{font-style:italic;opacity:.75;margin:-6px 0 10px}.wsl{font-size:.8rem;text-align:center;margin:18px 0 6px;opacity:.7}.wsl a{color:var(--mu)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tags button{padding:6px 11px;font-size:.9rem;border-radius:12px}.tags button.mien{border-color:var(--ac);color:var(--ac)}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
 h3{font-size:.95rem;margin:14px 0 4px}
 details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
 h2{font-size:0.7059rem;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
@@ -610,9 +610,9 @@ async function prepare(a,w){if(w){await link(a,w);try{const i=await wikipedia(a)
 async function addAuthor(a,w){await prepare(a,w);S.authors.push(a);save();show(author(a))}
 const home=box=>{box.append(el('h1',{},'Mes auteurs'));
  const used=[...new Set(S.authors.map(mainLang))];if(!used.includes(langFilter))langFilter='';
- if(used.length>1)box.append(el('div',{class:'bar tabs'},...['',...used].map(k=>{const b=btn(k?'':'Tous',()=>{langFilter=k;draw()},k===langFilter?'p':'');
+ if(used.length>1)box.append(el('div',{class:'bar tabs langs'},...['',...used].map(k=>{const b=btn(k?'':'Tous',()=>{langFilter=k;draw()},k===langFilter?'p':'');
   if(k){b.append(flag(k));b.setAttribute('aria-label',LANGS[k])}b.setAttribute('aria-pressed',k===langFilter);return b})));
- const find=el('input',{type:'search',placeholder:'Mes auteurs','aria-label':'Rechercher dans mes auteurs'}),list=el('div');
+ const find=el('input',{type:'search',placeholder:'Mes auteurs','aria-label':'Rechercher dans mes auteurs'}),list=el('div',{class:'auteurs'});
  const favs=a=>new Set(poemsOnly(Object.values(S.lists).flat()).filter(i=>byName(i.a)===a).map(key)).size;
  const year0=a=>{const b=birth(a);return Number.isFinite(b)?b:9999};
  const ORDER={added:null,date:(x,y)=>year0(x)-year0(y),recent:(x,y)=>(year0(x)===9999)-(year0(y)===9999)||year0(y)-year0(x),lang:(x,y)=>LANGS[mainLang(x)].localeCompare(LANGS[mainLang(y)],'fr')||x.n.localeCompare(y.n,'fr'),fav:(x,y)=>favs(y)-favs(x)||x.n.localeCompare(y.n,'fr')};
@@ -875,18 +875,21 @@ const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append
  const head=el('div');box.append(head);const top=box.querySelector('.top');if(top)head.after(top);
  const portrait=()=>{if(a.info?.img&&!box.querySelector('.hero'))picture(hero(box),a.info.img,'Portrait de '+a.n,()=>unhero(box))};
  queueMicrotask(portrait);await profile(a,head,live).catch(()=>head.append(el('p',{class:'mu'},'Fiche non chargée. Vérifiez la connexion.')));if(!live())return;tint(a);portrait();
- const langs=a.l==='fr'?['fr']:['fr',a.l],body=el('div');
+ const langs=a.l==='fr'?['fr']:['fr',a.l,...(a.en&&a.l!=='en'?['en']:[])],body=el('div');
  if(!langs.includes(a.cur))a.cur=sitesOf(a).fr?'fr':a.l;
  const other=box.querySelector('.top .hasard');
  const render=async()=>{const mine=a.cur,v=view(a,mine),alive=()=>live()&&a.cur===mine,zone=el('div'),tabs=el('div',{class:'bar tabs'});
-  if(mine!==a.l&&!v.w){body.replaceChildren(el('p',{class:'mu'},'Recherche de la page en français…'));
-   const t=await findAuthors('fr',a.n).catch(()=>[]);if(!alive())return;const w=t.find(x=>has(x,a.n.split(' ').pop()));
-   if(w){a.manual={...a.manual,fr:w};v.w=w;save()}}
+  if(mine!==a.l&&!v.w){body.replaceChildren(plume(mine==='en'?'Recherche de la page en anglais…':'Recherche de la page en français…'));
+   const t=await findAuthors(mine,a.n).catch(()=>[]);if(!alive())return;const w=t.find(x=>has(x,a.n.split(' ').pop()));
+   if(w){a.manual={...a.manual,[mine]:w};v.w=w;save()}
+   else{body.replaceChildren(el('p',{class:'mu'},mine==='en'?'Pas de page d’auteur sur le Wikisource anglais.':'Pas de page d’auteur sur le Wikisource français.'));return}}
   const choose=name=>{a.tab=name;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b.dataset.n===name));zone.replaceChildren();(name==='poemes'?allPoems:collections)(v,zone,()=>alive()&&a.tab===name)};
   [['recueils','Par recueil'],['poemes','Par poème']].forEach(([n,t])=>{const b=btn(t,()=>choose(n));b.dataset.n=n;tabs.append(b)});
   body.replaceChildren(mine!==a.l&&!v.w?el('p',{class:'mu'},'Pas de page d’auteur sur Wikisource en français. Vous pouvez chercher un titre.'):'',el('div',{class:'bar duo'},randomPoem(v),...(other?[other]:[])),tabs,zone);choose(a.tab==='poemes'?'poemes':'recueils')};
  if(langs.length>1){const chips=el('div',{class:'source',role:'group','aria-label':'Source des textes'});
   langs.forEach(l=>{const b=el('button',{class:l===a.cur?'chip p':'chip','aria-pressed':String(l===a.cur),onclick:()=>{a.cur=l;save();[...chips.children].forEach(c=>{c.classList.toggle('p',c===b);c.setAttribute('aria-pressed',String(c===b))});render()}},flag(l),LANGS[l]);chips.append(b)});
+  /* auteur ni français ni anglais : on propose aussi le Wikisource anglais */
+  if(!['fr','en'].includes(a.l)&&!a.en&&!a.preview)chips.append(el('button',{class:'chip',title:'Ajouter la version anglaise',onclick:()=>{a.en=true;a.cur='en';save();draw()}},'+ ',flag('en'),'Anglais'));
   const top=box.querySelector('.top');if(top)top.prepend(chips);else box.prepend(chips)}
  const close_=el('div');box.append(body,close_);render();kin(a,close_,live);
  const pickL=el('select',{'aria-label':'Langue principale d’écriture'},...Object.entries(LANGS).map(([v,t])=>el('option',{value:v},t)));pickL.value=mainLang(a);
@@ -951,8 +954,16 @@ function natureDe(p,a,sansAiguillage){const wt=p.wt||'',cats=(p.cats||[]).map(c=
  if(poete&&!prosaique)return r(sommaire||liens>=3||toc||livre?'recueil':'poème','catégorie de poésie');
  if(prosaique&&!poete)return r(cats.some(c=>NAT.scene.test(c))?'théâtre':'prose','catégorie « '+cats.find(c=>NAT.prose.test(c))+' »');
  if(vers&&liens<3&&!sommaire)return r('poème','vers dans le texte');
- if(span>40)return r('livre','fac-similé de '+span+' pages');
- return{...r('?',''),span,sommaire}}
+ const scan={idx:pg.match(/index\s*=\s*"([^"]*)"/i)?.[1]||'',from,to};
+ if(span>40)return{...r('livre','fac-similé de '+span+' pages'),span,scan};
+ return{...r('?',''),span,sommaire,scan}}
+/* vers ou prose ? une page du milieu du fac-similé suffit : des lignes courtes et nombreuses, ou de longs paragraphes */
+function versOuProse(txt){const t=txt.replace(/<noinclude>[\s\S]*?<\/noinclude>/g,'').replace(/\{\{[^{}]*\}\}/g,'').replace(/<[^>]+>/g,'\n');
+ if(/<poem/i.test(txt))return'vers';const l=t.split('\n').map(x=>x.trim()).filter(x=>x.length>2);if(l.length<6)return null;
+ const m=[...l].map(x=>x.length).sort((a,b)=>a-b)[l.length>>1];return m<60&&l.length>=12?'vers':m>140?'prose':null}
+async function sonderScans(l,cas){const pages=new Map();cas.forEach(([t,sc])=>{if(!sc?.idx||!sc.from)return;const mid=Math.round(((sc.to||sc.from)+sc.from)/2);pages.set(t,'Page:'+sc.idx+'/'+mid)});
+ const F=await fichesDe(l,[...pages.values()]).catch(()=>new Map()),out=new Map();
+ pages.forEach((p,t)=>{const f=F.get(p);if(f&&!f.missing){const v=versOuProse(f.wt);if(v)out.set(t,v)}});return out}
 /* texte, catégories et existence de pages, 50 par requête ; seule la première section est lue */
 async function fichesDe(l,titles){const out=new Map();titles=[...new Set(titles)].filter(Boolean);
  for(let i=0;i<titles.length;i+=50){const lot=titles.slice(i,i+50);
@@ -999,10 +1010,13 @@ async function resoudreNat(a,t,wt='',depth=0,genre='?'){const base=short(t).repl
 /* nature des pages d'un auteur ; ce qui est déjà connu n'est pas redemandé */
 async function natures(a,titles,{force=false,etat}={}){const k=t=>a.l+':'+t,todo=[...new Set(titles)].filter(t=>t&&!isPtr(t)&&!isPdb(t)&&!isPart(t)&&(force||!natureOf(a.l,t)));
  if(todo.length){S.nat??={};const F=await fichesDe(a.l,[...todo,...todo.filter(t=>t.includes('/')).map(t=>t.slice(0,t.lastIndexOf('/')))]);
-  const routes=[];
+  const routes=[],scans=[];
   for(const t of todo){const f=F.get(t);if(!f||f.missing)continue;let n=natureDe(f,a);
    if(n.n==='?'&&t.includes('/')){const pp=F.get(t.slice(0,t.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?(n.sommaire||n.span>12?'recueil':'poème'):np,why:'d’après '+short(pp.t)}}
-   S.nat[k(t)]=[n.n,'',n.why,NATV];if(n.n==='aiguillage')routes.push(t)}
+   S.nat[k(t)]=[n.n,'',n.why,NATV];if(n.n==='aiguillage')routes.push(t);if((n.n==='?'||n.n==='livre')&&n.scan?.from)scans.push([t,n.scan,n.span])}
+  /* pages incertaines : une page du fac-similé dit si c'est en vers ou en prose */
+  if(scans.length){try{const V=await sonderScans(a.l,scans);scans.forEach(([t,,span])=>{const v=V.get(t);if(!v)return;
+   S.nat[k(t)]=v==='prose'?['prose','','prose d’après le fac-similé',NATV]:[span>40&&/^(Poésies|Poèmes|Œuvres|Poems|Works)/i.test(short(t))?'recueil':'poème','','vers d’après le fac-similé',NATV]})}catch(e){}}
   let i=0;for(const t of routes){if(etat)etat.textContent=`Pages d’aiguillage : ${++i} sur ${routes.length}…`;
    const f=F.get(t),genre=genreDe(f,a);
    const r=await resoudreNat(a,t,f?.wt,0,genre).catch(()=>undefined);if(r)S.nat[k(t)]=['aiguillage',r.c,r.why+' ('+r.n+')',NATV,r.n];else if(r===null)S.nat[k(t)]=['aiguillage','','aucun texte trouvé derrière cette page',NATV,'',1]}
@@ -2477,7 +2491,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 128'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 129'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
