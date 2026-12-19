@@ -1,14 +1,10 @@
 [
 [
-"p",
-"https://fr.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&rvsection=0&titles=Page%3APeguy+oeuvres+completes+04.djvu%2F150%7CPage%3APeguy+oeuvres+completes+05.djvu%2F130%7CPage%3APeguy+oeuvres+completes+05.djvu%2F350&redirects=1&format=json&formatversion=2"
-],
-[
 "q",
-"https://fr.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&titles=Page%3APeguy+oeuvres+completes+04.djvu%2F150&format=json&formatversion=2"
+"https://fr.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&titles=Page%3APeguy+oeuvres+completes+05.djvu%2F130%7CPage%3APeguy+oeuvres+completes+02.djvu%2F240%7CPage%3APeguy+oeuvres+completes+06.djvu%2F130%7CPage%3APeguy+oeuvres+completes+08.djvu%2F180&format=json&formatversion=2"
 ],
 [
 "_nonce",
-"https://en.wikisource.org/w/api.php?action=query&meta=siteinfo&format=json&n=1797702111.7631905"
+"https://en.wikisource.org/w/api.php?action=query&meta=siteinfo&format=json&n=1797702201.4805763"
 ]
 ]
