@@ -186,7 +186,10 @@ async function resoudre(l,title,doc,docTitle,who,depth,nom){const w=short(title)
 async function page(l,title,hop=0,who,nom){const nat=natureOf(l,title);if(nat?.n==='aiguillage'&&nat.c&&hop<3){const d=await page_(l,nat.c,hop,who).catch(()=>null);if(d)return d}
  const r=await page_(l,title,hop,who);
  if(!r||hop>=3||(verseLike(r)&&norm(short(r.title))===norm(short(title))))return r;
- const txt=r.doc.body.textContent.trim();
+ const txt=r.doc.body.textContent.trim(),qui=who?.n||nom;
+ /* page d'aiguillage rencontrée à l'ouverture : le texte est cherché sur-le-champ, puis retenu */
+ if(qui&&txt.length<4000&&!verseLike(r)&&(r.doc.querySelector('.wst-versions,.wst-disambig,#disambig,.disambiguation')||VERSIONS.test(txt)||HOMONYMS.test(txt)||/works entitled|may refer to|for versions, see/i.test(txt))){
+  const rr=await resoudreNat({n:qui,l},title).catch(()=>null);if(rr?.c){const d=await page_(l,rr.c,hop+1,who).catch(()=>null);if(d){(S.nat??={})[l+':'+title]=['aiguillage',rr.c,rr.why,NATV,rr.n];save();return d}}}
  /* une liste de versions, ou un livre d'éditions : on ouvre le poème lui-même */
  if(txt.length<3000&&(VERSIONS.test(txt)||r.title!==title)){const d=await resoudre(l,title,r.doc,r.title,who,0,nom);if(d)return d}
  return r}
@@ -927,7 +930,7 @@ async function resoudreNat(a,t,wt='',depth=0,genre='?'){const base=short(t).repl
  const parents=cands.filter(x=>x.includes('/')).map(x=>x.slice(0,x.lastIndexOf('/')));
  const F=await fichesDe(a.l,[...cands,...parents]);
  const nat=x=>{const f=F.get(x);if(!f||f.missing)return null;let n=natureDe(f,a);
-  if(n.n==='?'&&x.includes('/')){const pp=F.get(x.slice(0,x.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np)&&(np!=='recueil'||genre!=='?'))n={n:np==='recueil'||np==='livre'?(n.sommaire?'recueil':genre==='?'?'poème':genre):np,why:'d’après '+short(pp.t)}}
+  if(n.n==='?'&&x.includes('/')){const pp=F.get(x.slice(0,x.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?(n.sommaire?'recueil':genre==='?'?'poème':genre):np,why:'d’après '+short(pp.t)}}
   if(n.n==='?')n=n.sommaire?{n:'recueil',why:'partie d’un recueil'}:{n:genre,why:'genre de la page d’aiguillage'};return n};
  const score=x=>{const n=nat(x);if(!n||['aiguillage','autre auteur','référence'].includes(n.n))return-1;let v=10;
   if(x.includes('/'))v+=5;if(NAT.revue.test(x)||/\b(RDDM|Revue)\b/.test(x))v-=4;const y=x.match(/\b(1[5-9]\d\d)\b/)?.[1];if(y)v+=2-(+y-1500)/1000;

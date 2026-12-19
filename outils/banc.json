@@ -1,10 +1,15 @@
 {
-"n": 1797695121.2359495,
+"n": 1797695887.1612067,
 "auteurs": [
 {
 "l": "fr",
 "w": "Auteur:Charles Baudelaire",
-"n": "Charles Baudelaire"
+"n": "Charles Baudelaire",
+"ouvrir": [
+"L’Albatros",
+"Correspondances",
+"Le Vin des chiffonniers"
+]
 },
 {
 "l": "fr",
@@ -71,9 +76,9 @@
 "w": "Author:William Shakespeare (1564-1616)",
 "n": "William Shakespeare",
 "ouvrir": [
-"King Lear",
-"The Sonnets",
-"Sonnet 18 (Shakespeare)"
+"Sonnet 18 (Shakespeare)",
+"Sonnet 116",
+"The Phoenix and the Turtle"
 ]
 },
 {
@@ -174,7 +179,9 @@
 "w": "Auteur:Alfred de Musset",
 "n": "Alfred de Musset",
 "ouvrir": [
-"Emmeline"
+"Emmeline",
+"La Nuit de mai",
+"Rolla"
 ]
 },
 {
