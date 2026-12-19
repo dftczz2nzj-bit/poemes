@@ -729,7 +729,7 @@ async function works(a,box,live){if(!a.w)return;const wait=plume('Chargement des
  /* seules les rubriques de poésie (et les générales) restent visibles ; essais, articles, encyclopédies, parodies… sont repliés */
  const AUTRE=/non-?fiction|fiction|essay|essai|article|encyclop|dictionn|dictionar|lettre|letter|correspond|roman|novel|nouvelle|stor(y|ies)|th[eé][aâ]tre|drama|play|comedi|com[eé]die|parod|about|sur l|critic|critique|translation|traduction|prose|journal|speech|discours|biograph|conf[eé]rence|lecture|sermon|polemic|pol[eé]mique|apolog|review|compte|notice|preface|pr[eé]face|miscellan|divers|mélanges|history|histoire|philosoph|theolog|th[eé]olog|religion|travel|voyage|memoir|m[eé]moire|périodique|periodical|magazine|reviews?|text(es)? (sur|about)|poems? about|works? about/i;
  const POESIE=/po[eéè]|verse|vers\b|gedicht|lyrik|стих|поэ|лирик|ποίη|ποιήμ|wiersz|poez|شعر|قصائد|詩|诗|歌|俳|ballad|sonnet|ode|chanson|song|hymn|recueil|collection|œuvres|works|oeuvres|bibliograph/i;
- const parRubrique=x=>x.section?POESIE.test(x.section)&&!AUTRE.test(x.section):!AUTRE.test(x.t);
+ const parRubrique=x=>x.section?POESIE.test(x.section)&&!AUTRE.test(x.section)&&!/autres? (œuvres|textes|écrits|works)|à trier|other works/i.test(x.section):!AUTRE.test(x.t);
  /* la nature de la page, quand elle est connue, l'emporte sur le nom de la rubrique */
  const visible=x=>{const n=natureCible(a.l,x.t);return n==='recueil'||n==='poème'?true:n&&n!=='?'&&n!=='livre'&&n!=='aiguillage'?false:parRubrique(x)};
  if(!a.preview&&!natEnCours.has(a.l+':'+a.n)&&S.natJour?.[a.l+':'+a.n]!==TRIV)classerAuteur(a,all,live).catch(()=>{});
