@@ -1,0 +1,27 @@
+name: Sonde Wikisource
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['outils/sonde.py', '.github/workflows/sonde.yml']
+permissions:
+  contents: write
+concurrency: sonde
+jobs:
+  sonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger les pages
+        run: python3 outils/sonde.py
+      - name: Enregistrer sur la branche sonde
+        run: |
+          git config user.name 'robot sonde'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv sortie /tmp/sortie
+          git checkout --orphan sonde-tmp
+          git rm -rfq .
+          cp -r /tmp/sortie sortie
+          git add sortie && git commit -qm "Sonde $(date -u +%F)"
+          git push -f origin HEAD:sonde
