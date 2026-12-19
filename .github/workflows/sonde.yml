@@ -5,23 +5,23 @@ on:
     branches: [main]
     paths: ['outils/sonde.py', '.github/workflows/sonde.yml']
 permissions:
-  contents: write
+  contents: read
 concurrency: sonde
 jobs:
   sonder:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 340
+    strategy:
+      matrix:
+        lang: [fr, en]
     steps:
       - uses: actions/checkout@v4
       - name: Télécharger les pages
+        env:
+          LANG_WS: ${{ matrix.lang }}
         run: python3 outils/sonde.py
-      - name: Enregistrer sur la branche sonde
-        run: |
-          git config user.name 'robot sonde'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          mv sortie /tmp/sortie
-          git checkout --orphan sonde-tmp
-          git rm -rfq .
-          cp -r /tmp/sortie sortie
-          git add sortie && git commit -qm "Sonde $(date -u +%F)"
-          git push -f origin HEAD:sonde
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonde-${{ matrix.lang }}
+          path: sortie
+          retention-days: 7
