@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['outils/sonde.py', '.github/workflows/sonde.yml']
+    paths: ['outils/sonde2.py']
 permissions:
   contents: write
 concurrency: sonde
@@ -19,7 +19,7 @@ jobs:
       - name: Télécharger les pages
         env:
           LANG_WS: ${{ matrix.lang }}
-        run: python3 outils/sonde.py
+        run: python3 outils/sonde2.py && mv sortie2 sortie
       - name: Enregistrer sur une branche
         run: |
           git config user.name 'robot sonde'
@@ -29,4 +29,4 @@ jobs:
           git rm -rfq .
           mv /tmp/sortie sortie
           git add sortie && git commit -qm "Sonde ${{ matrix.lang }}"
-          git push -qf origin HEAD:sonde-${{ matrix.lang }}
+          git push -qf origin HEAD:sonde2-${{ matrix.lang }}

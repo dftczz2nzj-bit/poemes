@@ -57,8 +57,9 @@ def wd(ids):
 def sous(l, t):
     j = get(l, action='query', list='allpages', apprefix=t + '/', apnamespace=0, aplimit=60)
     return [x['title'] for x in j.get('query', {}).get('allpages', [])]
-AUTEURS = json.load(open('poetree/auteurs.json')) + [{'l': 'en', 'w': 'Author:Rudyard Kipling'}, {'l': 'fr', 'w': 'Auteur:Rudyard Kipling'}]
-for a in AUTEURS:
+if __name__ != '__main__': AUTEURS = json.load(open('poetree/auteurs.json')) + [{'l': 'en', 'w': 'Author:Rudyard Kipling'}, {'l': 'fr', 'w': 'Auteur:Rudyard Kipling'}]
+else: AUTEURS = json.load(open('poetree/auteurs.json')) + [{'l': 'en', 'w': 'Author:Rudyard Kipling'}, {'l': 'fr', 'w': 'Auteur:Rudyard Kipling'}]
+for a in (AUTEURS if __name__ == '__main__' else []):
     if a['l'] != LANG or time.time() > FIN: continue
     l, w = a['l'], a['w']; nom = (l + '_' + w.split(':', 1)[1]).replace(' ', '_').replace('/', '_')
     f = OUT / (nom + '.json.gz')
