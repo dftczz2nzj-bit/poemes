@@ -14,7 +14,7 @@
 body{margin:0;min-height:100vh;--page:color-mix(in srgb,var(--lv,var(--bg)) 50%,var(--bg));background:var(--page);color:var(--fg);font:1.0rem/1.5 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 100px)}
 h1{font:600 1.8824rem/1.2 var(--serif);margin:14px 0 4px}
 h1::after{content:"";display:block;width:44px;height:2px;background:var(--ac);margin:12px 0 16px}
-details.fold{margin:2px 0}.bar.tabs.langs{flex-wrap:nowrap;gap:2px}.bar.tabs.langs button{flex:1 1 0;min-width:0;padding:6px 0}.bar.tabs.langs .flag{width:24px}.auteurs .row{padding:7px 14px;margin:5px 0;gap:10px}.auteurs .row small,.auteurs .row .mu{font-size:.85em}.auteurs .lettre{margin:6px 0 0}.charge{display:flex;flex-direction:column;align-items:center;gap:4px;margin:18px 0;font-style:italic;font-family:var(--serif)}.vues{margin:8px 0}.lettre{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--ac);font-size:.8rem;letter-spacing:.14em;margin:10px 0 2px;padding:3px 0}.rail{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;z-index:5;touch-action:none;padding:6px 2px}.rail b{font:600 .72rem/1.35 system-ui;color:var(--ac);text-align:center;width:18px}details.siecle>summary{font-size:.8rem;letter-spacing:.08em;font-variant:small-caps;font-size:.95rem;margin:12px 0 4px;padding:6px 10px;border-radius:8px;list-style:none;cursor:pointer}details.siecle>summary::before{content:'▸ ';}details.siecle[open]>summary::before{content:'▾ '}.prow .deb{display:block;font-style:italic;font-size:.88em;opacity:.75;margin-top:2px}.debut{font-style:italic;opacity:.75;margin:-6px 0 10px}.wsl{font-size:.8rem;text-align:center;margin:18px 0 6px;opacity:.7}.wsl a{color:var(--mu)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tags button{padding:6px 11px;font-size:.9rem;border-radius:12px}.tags button.mien{border-color:var(--ac);color:var(--ac)}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
+details.fold{margin:2px 0}.tirer{position:fixed;left:0;right:0;top:0;z-index:20;transform:translateY(-110px);transition:transform .2s;background:var(--page,var(--bg));border-bottom:1px solid var(--ln);padding:calc(env(safe-area-inset-top) + 10px) 18px 10px;text-align:center;color:var(--mu);font-style:italic;font-family:var(--serif);min-height:60px}.tirer .charge{margin:0}.bar.tabs.langs{flex-wrap:nowrap;gap:2px}.bar.tabs.langs button{flex:1 1 0;min-width:0;padding:6px 0}.bar.tabs.langs .flag{width:24px}.auteurs .row{padding:7px 14px;margin:5px 0;gap:10px}.auteurs .row small,.auteurs .row .mu{font-size:.85em}.auteurs .lettre{margin:6px 0 0}.charge{display:flex;flex-direction:column;align-items:center;gap:4px;margin:18px 0;font-style:italic;font-family:var(--serif)}.vues{margin:8px 0}.lettre{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--ac);font-size:.8rem;letter-spacing:.14em;margin:10px 0 2px;padding:3px 0}.rail{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;z-index:5;touch-action:none;padding:6px 2px}.rail b{font:600 .72rem/1.35 system-ui;color:var(--ac);text-align:center;width:18px}details.siecle>summary{font-size:.8rem;letter-spacing:.08em;font-variant:small-caps;font-size:.95rem;margin:12px 0 4px;padding:6px 10px;border-radius:8px;list-style:none;cursor:pointer}details.siecle>summary::before{content:'▸ ';}details.siecle[open]>summary::before{content:'▾ '}.prow .deb{display:block;font-style:italic;font-size:.88em;opacity:.75;margin-top:2px}.debut{font-style:italic;opacity:.75;margin:-6px 0 10px}.wsl{font-size:.8rem;text-align:center;margin:18px 0 6px;opacity:.7}.wsl a{color:var(--mu)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tags button{padding:6px 11px;font-size:.9rem;border-radius:12px}.tags button.mien{border-color:var(--ac);color:var(--ac)}.fold summary h2{display:inline-block;margin:6px 0 6px 4px;vertical-align:middle}
 h3{font-size:.95rem;margin:14px 0 4px}
 details{margin:6px 0}summary{color:var(--ac);padding:8px 0;cursor:pointer}
 h2{font-size:0.7059rem;letter-spacing:.16em;color:var(--ac);text-transform:uppercase;margin:28px 0 10px}
@@ -131,7 +131,7 @@ const db=async(s,m,f)=>{const d=await dbp;return new Promise((ok,ko)=>{const t=d
 let stack=[],token=0;
 async function show(fn,root){if(root)stack=[];stack.push(fn);await draw()}
 async function back(){stack.pop();await draw()}
-async function draw(){closePick();const my=++token,box=el('div');const again=stack[stack.length-1].again;tint();
+async function draw(){closePick();rafraichir=null;const my=++token,box=el('div');const again=stack[stack.length-1].again;tint();
  if(stack.length>1){const top=el('div',{class:'bar top'});if(again)top.append(btn('Un autre au hasard',again,'p hasard'));
   /* le bouton retour se range à gauche du titre dès que l'écran l'a posé */
   const round=el('button',{class:'back','aria-label':'Retour',onclick:back}),head=el('div',{class:'titlebar'},round);round.innerHTML=svg('<path d="M14.500 5.500L8 12l6.500 6.500"/>');
@@ -150,6 +150,17 @@ async function api(base,p){if(apiBusy<4)apiBusy++;else await new Promise(f=>apiQ
   if(!r.ok)throw Error('erreur '+r.status);return await r.json()}
  finally{const next=apiQueue.shift();next?next():apiBusy--}}
 const ws=l=>`https://${l}.wikisource.org/w/api.php`;
+/* tirer vers le bas, en haut d'une page qui le permet (la page d'un auteur) : relance le tri */
+let rafraichir=null;
+(()=>{let y0=null,dy=0;const bandeau=document.createElement('div');bandeau.className='tirer';document.body.append(bandeau);
+ const montrer=(n,t)=>{bandeau.style.transform=`translateY(${Math.min(n,110)-110}px)`;bandeau.replaceChildren(t)};
+ addEventListener('touchstart',e=>{y0=rafraichir&&scrollY<=0&&!bandeau.classList.contains('actif')?e.touches[0].clientY:null;dy=0},{passive:true});
+ addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){montrer(0,'');return}
+  montrer(dy*.6,el('span',{},dy>140?'Relâcher pour trier les œuvres':'Tirer pour trier les œuvres'))},{passive:true});
+ addEventListener('touchend',()=>{if(y0==null)return;const ok=dy>140;y0=null;
+  if(!ok||!rafraichir){bandeau.style.transform='';return}
+  bandeau.classList.add('actif');montrer(110,plume('Tri des œuvres…'));
+  rafraichir(msg=>{montrer(110,el('span',{},msg));setTimeout(()=>{bandeau.classList.remove('actif');bandeau.style.transform=''},3500)})})})();
 /* Réglages : vos pages ignorées, et celles écartées par l'application, repliées et rétablissables */
 function pagesIgnorees(){const tout=Object.entries(S.hidden||{});if(!tout.length)return[];
  const retablir=(k,h)=>{delete S.hidden[k];if(origineCache(k,h))(S.garde??={})[k]=1;index.clear();save()};
@@ -826,7 +837,7 @@ async function veilleWikidata(a,live,muet){const k=a.l+':'+a.n;if(a.preview||vei
   if(ajoutes)index.clear();save();if((ajoutes||ecartes||tranches)&&live()&&!muet)draw()}
  catch(e){veille_.delete(k)}}
 /* un seul bouton : Wikidata d'abord (recherche et tri), puis Gemini lit les pages restantes, y compris celles des rubriques repliées */
-function trierOeuvres(a,live){const etat=el('p',{class:'mu'}),go=btn('Trier les œuvres',async()=>{go.disabled=true;const dit=t=>etat.textContent=t,res=[];
+function trierOeuvres(a,live){let fin=null;rafraichir=f=>{fin=f;go.click()};const etat=el('p',{class:'mu'}),go=btn('Trier les œuvres',async()=>{go.disabled=true;const dit=t=>etat.textContent=t,res=[];
   /* d'abord Wikisource lui-même : catégories, en-têtes, aiguillages résolus */
   sansCache=true;pgMemo.clear();
   try{dit('Wikisource : lecture des pages de l’auteur…');const all=await authorWorks(a).catch(()=>[]);const avant=a.c.length;
@@ -840,7 +851,7 @@ function trierOeuvres(a,live){const etat=el('p',{class:'mu'}),go=btn('Trier les 
     try{const r=await rangerGemini(a,titres,etat);res.push(`Gemini : ${r.poems} poème(s), ${r.books} recueil(s), ${r.autres} page(s) écartée(s).`)}finally{a.c=a.c.filter(t=>avant.has(t)||(kindOf(a.l,t)&&!hidden(a.l,t)))}}
    catch(e){res.push('Gemini : '+e.message+'.')}}
   else res.push('Gemini : pas de clé, étape passée.');
-  sansCache=false;save();index.clear();dit(res.join(' '));go.disabled=false;if(live())setTimeout(()=>{if(live())draw()},2500)},'p');
+  sansCache=false;save();index.clear();dit(res.join(' '));go.disabled=false;fin?.(res.join(' '));fin=null;if(live())setTimeout(()=>{if(live())draw()},2500)},'p');
  return el('div',{},el('h2',{},'Trier les œuvres'),el('p',{class:'mu'},'Lit les pages de l’auteur sur Wikisource (catégories, en-têtes, pages de versions), complète avec Wikidata, puis fait lire à Gemini les seules pages encore incertaines.'),go,etat)}
 function autresSources(a,live){const[d,zone]=fold('Autres sources','');let loaded=false;
  const ext=(href,t)=>el('a',{href,target:'_blank',rel:'noopener'},t),part=(titre)=>{const z=el('div'),w=plume('Recherche…');z.append(el('h3',{},titre),w);zone.append(z);return[z,w]};
@@ -2516,7 +2527,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 131'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 132'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...pagesIgnorees(),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
