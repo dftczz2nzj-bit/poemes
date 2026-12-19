@@ -1,6 +1,6 @@
 """Exécute les requêtes de outils/requetes.json (liste de [nom, url]) et range les réponses dans reponses/ (branche « reponses »)."""
 import json, pathlib, time, urllib.request
-UA = 'poemes-app/1.0 (https://github.com/dftczz2nzj-bit/poemes; banc d’essai)'
+UA = 'poemes-app/1.0 (https://github.com/dftczz2nzj-bit/poemes; banc d essai)'
 out = pathlib.Path('reponses'); out.mkdir(exist_ok=True); res = {}
 for nom, url in json.load(open('outils/requetes.json')):
     for e in range(3):
