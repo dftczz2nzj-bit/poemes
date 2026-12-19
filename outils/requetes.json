@@ -1,10 +1,14 @@
 [
 [
-"shelley",
-"https://en.wikisource.org/w/api.php?action=query&prop=revisions%7Ccategories&rvprop=content&rvslots=main&rvsection=0&cllimit=max&titles=Death+%28Shelley%2C+1%29%7COn+Fanny+Godwin%7CAn+Elegy+on+the+Death+of+John+Keats%2C+Author+of+Endymion%2C+Hyperion%2C+etc.%7CRecessional%7CElegy+in+a+Country+Churchyard%7CThe+Empire+and+the+century%2FThe+Heritage&redirects=1&format=json&formatversion=2"
+"p",
+"https://fr.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&rvsection=0&titles=Page%3APeguy+oeuvres+completes+04.djvu%2F150%7CPage%3APeguy+oeuvres+completes+05.djvu%2F130%7CPage%3APeguy+oeuvres+completes+05.djvu%2F350&redirects=1&format=json&formatversion=2"
+],
+[
+"q",
+"https://fr.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&titles=Page%3APeguy+oeuvres+completes+04.djvu%2F150&format=json&formatversion=2"
 ],
 [
 "_nonce",
-"https://en.wikisource.org/w/api.php?action=query&meta=siteinfo&format=json&n=1797694674.645945"
+"https://en.wikisource.org/w/api.php?action=query&meta=siteinfo&format=json&n=1797702111.7631905"
 ]
 ]
