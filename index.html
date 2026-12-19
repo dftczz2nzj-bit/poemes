@@ -962,17 +962,17 @@ function versOuProse(txt){const t=txt.replace(/<noinclude>[\s\S]*?<\/noinclude>/
  if(/<poem/i.test(txt))return'vers';const l=t.split('\n').map(x=>x.trim()).filter(x=>x.length>2);if(l.length<6)return null;
  const m=[...l].map(x=>x.length).sort((a,b)=>a-b)[l.length>>1];return m<60&&l.length>=12?'vers':m>140?'prose':null}
 async function sonderScans(l,cas){const pages=new Map();cas.forEach(([t,sc])=>{if(!sc?.idx||!sc.from)return;const mid=Math.round(((sc.to||sc.from)+sc.from)/2);pages.set(t,'Page:'+sc.idx+'/'+mid)});
- const F=await fichesDe(l,[...pages.values()]).catch(()=>new Map()),out=new Map();
+ const F=await fichesDe(l,[...pages.values()],true).catch(()=>new Map()),out=new Map();
  pages.forEach((p,t)=>{const f=F.get(p);if(f&&!f.missing){const v=versOuProse(f.wt);if(v)out.set(t,v)}});return out}
 /* texte, catégories et existence de pages, 50 par requête ; seule la première section est lue */
-async function fichesDe(l,titles){const out=new Map();titles=[...new Set(titles)].filter(Boolean);
+async function fichesDe(l,titles,entier){const out=new Map();titles=[...new Set(titles)].filter(Boolean);
  for(let i=0;i<titles.length;i+=50){const lot=titles.slice(i,i+50);
-  const j=await api(ws(l),{action:'query',prop:'revisions|categories',rvprop:'content',rvslots:'main',rvsection:0,cllimit:'max',titles:lot.join('|'),redirects:1,formatversion:2});
+  const j=await api(ws(l),{action:'query',prop:'revisions|categories',rvprop:'content',rvslots:'main',...(entier?{}:{rvsection:0}),cllimit:'max',titles:lot.join('|'),redirects:1,formatversion:2});
   const red=new Map([...(j.query?.normalized||[]),...(j.query?.redirects||[])].map(r=>[r.to,r.from]));
   (j.query?.pages||[]).forEach(pg=>{let t=pg.title;while(red.has(t)&&!lot.includes(t))t=red.get(t);
    out.set(t,{t,title:pg.title,missing:!!pg.missing,wt:pg.revisions?.[0]?.slots?.main?.content||'',cats:(pg.categories||[]).map(c=>c.title)})})}
  return out}
-const NATV=1,VISIBLE=new Set(['recueil','poème','livre','?']),CACHE_NAT=n=>S.nat?.[n];
+const NATV=2,VISIBLE=new Set(['recueil','poème','livre','?']),CACHE_NAT=n=>S.nat?.[n];
 const natureOf=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?{n:x[0],c:x[1]||null,why:x[2]||''}:null};
 const tropLoin=t=>/\b(draft|brouillon|notebook|variante?s?|comparaison des éditions|texte entier|table des matières)\b/i.test(t);
 /* le texte derrière une page d'aiguillage : la recherche « intitle » trouve les pages qui portent le même titre, dans un recueil de préférence */
