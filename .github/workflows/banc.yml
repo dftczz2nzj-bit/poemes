@@ -1,0 +1,21 @@
+name: Banc d'essai
+on:
+  push:
+    branches: [main]
+    paths: ['outils/banc.json', 'outils/banc.py']
+permissions:
+  contents: write
+concurrency: banc
+jobs:
+  banc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
+      - run: python3 outils/banc.py
+      - run: |
+          git config user.name 'robot banc'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv banc /tmp/banc && git checkout -q --orphan tmp && git rm -rfq . && mv /tmp/banc banc
+          git add banc && git commit -qm banc && git push -qf origin HEAD:banc

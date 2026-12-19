@@ -183,7 +183,8 @@ async function resoudre(l,title,doc,docTitle,who,depth,nom){const w=short(title)
  if(depth>=2)return null;
  for(const t of liens.slice(0,6)){try{const p2=await page_(l,t,0,who);if(!p2)continue;if(ok(p2))return p2;const r=await resoudre(l,title,p2.doc,p2.title,who,depth+1);if(r)return r}catch(e){}}
  return null}
-async function page(l,title,hop=0,who,nom){const r=await page_(l,title,hop,who);
+async function page(l,title,hop=0,who,nom){const nat=natureOf(l,title);if(nat?.n==='aiguillage'&&nat.c&&hop<3){const d=await page_(l,nat.c,hop,who).catch(()=>null);if(d)return d}
+ const r=await page_(l,title,hop,who);
  if(!r||hop>=3||(verseLike(r)&&norm(short(r.title))===norm(short(title))))return r;
  const txt=r.doc.body.textContent.trim();
  /* une liste de versions, ou un livre d'éditions : on ouvre le poème lui-même */
@@ -690,10 +691,14 @@ async function works(a,box,live){if(!a.w)return;const wait=el('p',{class:'mu'},'
  /* seules les rubriques de poésie (et les générales) restent visibles ; essais, articles, encyclopédies, parodies… sont repliés */
  const AUTRE=/non-?fiction|fiction|essay|essai|article|encyclop|dictionn|dictionar|lettre|letter|correspond|roman|novel|nouvelle|stor(y|ies)|th[eé][aâ]tre|drama|play|comedi|com[eé]die|parod|about|sur l|critic|critique|translation|traduction|prose|journal|speech|discours|biograph|conf[eé]rence|lecture|sermon|polemic|pol[eé]mique|apolog|review|compte|notice|preface|pr[eé]face|miscellan|divers|mélanges|history|histoire|philosoph|theolog|th[eé]olog|religion|travel|voyage|memoir|m[eé]moire|périodique|periodical|magazine|reviews?|text(es)? (sur|about)|poems? about|works? about/i;
  const POESIE=/po[eéè]|verse|vers\b|gedicht|lyrik|стих|поэ|лирик|ποίη|ποιήμ|wiersz|poez|شعر|قصائد|詩|诗|歌|俳|ballad|sonnet|ode|chanson|song|hymn|recueil|collection|œuvres|works|oeuvres|bibliograph/i;
- const visible=x=>x.section?POESIE.test(x.section)&&!AUTRE.test(x.section):!AUTRE.test(x.t);
+ const parRubrique=x=>x.section?POESIE.test(x.section)&&!AUTRE.test(x.section):!AUTRE.test(x.t);
+ /* la nature de la page, quand elle est connue, l'emporte sur le nom de la rubrique */
+ const visible=x=>{const n=natureCible(a.l,x.t);return n?VISIBLE.has(n)||(n==='aiguillage'&&parRubrique(x)):parRubrique(x)};
+ if(!a.preview&&!natEnCours.has(a.l+':'+a.n)&&S.natJour?.[a.l+':'+a.n]!==today())classerAuteur(a,all,live).catch(()=>{});
  const rest=all.filter(x=>!a.c.includes(x.t)&&!hidden(a.l,x.t)),shown=rest.filter(visible),folded=rest.filter(x=>!visible(x));
  const paint=(list,zone)=>{let section;list.forEach(x=>{if(x.section!==section){section=x.section;zone.append(el('h2',{},section))}
-  zone.append(row(label(x.t),null,()=>show(collection(a,x.t)),x.y))})};
+  const nat=natureOf(a.l,x.t),cible=nat?.n==='aiguillage'&&nat.c?nat.c:x.t,nn=natureCible(a.l,x.t);
+  zone.append(row(label(x.t),nn&&nn!=='?'&&nn!=='aiguillage'?nn[0].toUpperCase()+nn.slice(1):null,()=>show(nn==='poème'?poem({l:a.l,t:cible,a:a.n}):collection(a,cible)),x.y))})};
  paint(shown,box);
  if(folded.length){const[d,z]=fold(`Essais, articles et autres textes (${folded.length})`,'');paint(folded,z);box.append(d)
   a.pliees=folded.map(x=>x.t)}}
@@ -762,15 +767,20 @@ async function veilleWikidata(a,live,muet){const k=a.l+':'+a.n;if(a.preview||vei
  catch(e){veille_.delete(k)}}
 /* un seul bouton : Wikidata d'abord (recherche et tri), puis Gemini lit les pages restantes, y compris celles des rubriques repliées */
 function trierOeuvres(a,live){const etat=el('p',{class:'mu'}),go=btn('Trier les œuvres',async()=>{go.disabled=true;const dit=t=>etat.textContent=t,res=[];
+  /* d'abord Wikisource lui-même : catégories, en-têtes, aiguillages résolus */
+  try{dit('Wikisource : lecture des pages de l’auteur…');const all=await authorWorks(a).catch(()=>[]);const avant=a.c.length;
+   const n=await classerAuteur(a,all,()=>true,{force:true,etat});const N=[...new Set([...a.c,...all.map(x=>x.t)])].map(t=>natureCible(a.l,t)).filter(Boolean),c=x=>N.filter(y=>y===x).length;
+   res.push(`Wikisource : ${c('recueil')} recueil(s), ${c('poème')} poème(s), ${N.filter(nonPoesie).length} texte(s) écarté(s) (prose, théâtre, articles, textes d’autres auteurs), ${a.c.length-avant>0?a.c.length-avant+' ajouté(s), ':''}${c('?')+c('livre')} à vérifier.`)}
+  catch(e){res.push('Wikisource : '+e.message)}
   try{dit('Wikidata : recherche des œuvres…');const k=a.l+':'+a.n;if(S.wd)delete S.wd[k];veille_.delete(k);await veilleWikidata(a,()=>true,true);
    const w=S.wd?.[k];res.push(w?`Wikidata : ${w.ajoutes} ajouté(s), ${w.ecartes?.length||0} écartée(s), ${w.absents.length} introuvable(s) sur Wikisource.`:'Wikidata : rien de reconnu.')}
   catch(e){res.push('Wikidata : '+e.message)}
-  if(geminiKey()){try{const titres=[...new Set([...a.c,...(a.pliees||[])])],avant=new Set(a.c);titres.forEach(t=>{if(!a.c.includes(t))a.c.push(t)});
+  if(geminiKey()){try{const titres=[...new Set([...a.c,...(a.pliees||[])])].filter(t=>{const n=natureCible(a.l,t);return!n||n==='?'||n==='livre'}),avant=new Set(a.c);titres.forEach(t=>{if(!a.c.includes(t))a.c.push(t)});
     try{const r=await rangerGemini(a,titres,etat);res.push(`Gemini : ${r.poems} poème(s), ${r.books} recueil(s), ${r.autres} page(s) écartée(s).`)}finally{a.c=a.c.filter(t=>avant.has(t)||(kindOf(a.l,t)&&!hidden(a.l,t)))}}
    catch(e){res.push('Gemini : '+e.message+'.')}}
   else res.push('Gemini : pas de clé, étape passée.');
   save();index.clear();dit(res.join(' '));go.disabled=false;if(live())setTimeout(()=>{if(live())draw()},2500)},'p');
- return el('div',{},el('h2',{},'Trier les œuvres'),el('p',{class:'mu'},'Cherche les œuvres de l’auteur sur Wikidata et Wikisource, puis fait lire les pages à Gemini pour garder les poèmes et écarter le reste.'),go,etat)}
+ return el('div',{},el('h2',{},'Trier les œuvres'),el('p',{class:'mu'},'Lit les pages de l’auteur sur Wikisource (catégories, en-têtes, pages de versions), complète avec Wikidata, puis fait lire à Gemini les seules pages encore incertaines.'),go,etat)}
 function autresSources(a,live){const[d,zone]=fold('Autres sources','');let loaded=false;
  const ext=(href,t)=>el('a',{href,target:'_blank',rel:'noopener'},t),part=(titre)=>{const z=el('div'),w=el('p',{class:'mu'},'Recherche…');z.append(el('h3',{},titre),w);zone.append(z);return[z,w]};
  const run=()=>{
@@ -838,13 +848,113 @@ const author=a=>async(box,live)=>{tint(a);const title=el('h1',{},a.n);box.append
 function collections(a,box,live){const q=el('input',{placeholder:'Un titre',type:'search'});
  const go=()=>show(results(a,q.value.trim()));q.onkeydown=e=>{if(e.key==='Enter')go()};
  box.append(el('div',{class:'findbar'},q,btn('Chercher',go,'p')),el('h2',{},'Recueils'));
- veilleWikidata(a,live);verifierLivres(a,live);nettoyerVersions(a,live);
+ veilleWikidata(a,live);verifierLivres(a,live);
  a.c.filter(t=>kindOf(a.l,t)!=='poem'&&!hidden(a.l,t)).sort((x,y)=>(year(x)||9999)-(year(y)||9999)).forEach(t=>box.append(row(label(t).replace(/ \((?:[^()]*\d{4}|Péguy|Eliot)\)$/,''),null,()=>show(collection(a,t)),year(t))));
  if(!a.c.length)box.append(el('p',{class:'mu'},'Aucun recueil repéré. Ouvrez une œuvre ci-dessous puis touchez « Recueil » en bas de page.'));
  const more=el('div');box.append(more);works(a,more,live).then(()=>{if(live())box.append(ailleurs([a.l,'en','fr'],`"${a.n}"`)||'',autresSources(a,live),trierOeuvres(a,live))});
  /* les pages d'un seul poème quittent la liste des recueils */
  if(a.c.some(t=>!kindOf(a.l,t)&&!S.one?.[a.l+':'+t])&&!sorting){const busy=el('p',{class:'mu'},'Vérification des recueils…');more.before(busy);
   sortOut(a,a.c).then(n=>{busy.remove();if(n&&live()){box.replaceChildren();collections(a,box,live)}})}}
+
+/* ==== Nature des pages : établie d'après les catégories, l'en-tête et le fac-similé de Wikisource (étude de 5 000 pages, décembre 2026).
+   Une requête suffit pour 50 pages ; les pages d'aiguillage (versions, homonymes, œuvres) sont remplacées par le texte lui-même. ==== */
+const NAT={
+ route:/^(Versions pages|Disambiguation pages|Mainspace disambiguation pages|Translations pages|Homonymie|Éditions multiples|Traductions multiples|Œuvres)$/,
+ routeWt:/\{\{\s*(versions|disambiguation|disambig|dab|translations|homonymie|éditions|editions|œuvre)\s*[|}]|__DISAMBIG__/i,
+ ref:/encyclop|dictionar|dictionnaire|biographical|who'?s who|cyclopædia|^DNB|almanac|gazetteer|bibliograph/i,
+ refWt:/\{\{\s*(EB1911|EB1922|NIE|Collier's|DNB\d*|TIWW|Cath|ACAB|SBDEL|Appletons|Lippincott|EB9|NSRW|AmCyc|PSM)\s*[|}]/,
+ coll:/^(Collections of poetry|Poetry collections|Recueils de poèmes|Recueils de poésie|Poetry anthologies|Anthologies( de poésie)?)$/i,
+ poem:/^(Poems|Sonnets|Odes|Ballads|Hymns|Elegies|Epigrams|Couplets|Lyric poetry|Narrative poems|Epic poetry|Nursery rhymes|Individual Christian hymns|Poèmes.*|Sonnets.*|Ballades|Fables|Élégies|Chansons|Épigrammes|Rondeaux|Blason|Poésie.*)$|poetry$|poems$/i,
+ prose:/essai|essay|roman\b|romans|novel|nouvelle|short stor|contes?\b|théâtre|plays?\b|drama|comed|comédie|tragéd|tragedy|pièces?\b|articles?\b|letters|lettres|correspondance|discours|speech|sermon|critique|criticism|salons|mémoires|memoir|^prose|histoire|history|philosoph|théolog|theolog|maximes|préface|preface|fiction|mystery|récits?\b|biographies|journalism|reviews|politique|politics|socialisme|économie|economics|travel|voyages/i,
+ scene:/th[eé][aâ]tre|plays?\b|drama|comed|comédie|tragéd|tragedy|pièces?\b/i,
+ revue:/revue|review|journal|mercure|cahiers|figaro|magazine|gazette|monde|times|living age|athenaeum|artiste|illustration|bulletin|annales/i};
+const plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function natureDe(p,a){const wt=p.wt||'',cats=(p.cats||[]).map(c=>c.replace(/^[^:]+:/,'')),nom=plat(a.n),sur=nom.split(' ').pop(),r=(n,why)=>({n,why});
+ if(cats.some(c=>NAT.route.test(c))||NAT.routeWt.test(wt.slice(0,800)))return r('aiguillage','page d’aiguillage');
+ if(NAT.refWt.test(wt)||cats.some(c=>NAT.ref.test(c)&&!/po[eè]m|poetry|poésie/i.test(c)))return r('référence','encyclopédie ou dictionnaire');
+ /* écrit par un autre : en-tête anglais, ou fac-similé d'un autre auteur */
+ const h=wt.match(/\{\{\s*header\b([\s\S]*?)\n\s*\}\}/i)?.[1]||'',champ=k=>(h.match(new RegExp('\\|\\s*'+k+'\\s*=([^|\\n]*(?:\\[\\[[^\\]]*\\]\\][^|\\n]*)*)','i'))?.[1]||'').trim();
+ if(h){const au=plat(['author','override_author','author1','author2','contributor'].map(champ).join(' ')),tr=plat(champ('translator')+' '+champ('override_translator'));
+  if(au.trim()&&!au.includes(sur)&&tr.includes(sur))return r('traduction','traduit par l’auteur');
+  if(au.trim()&&!au.includes(sur)&&!/various|anonymous|unknown/.test(au))return r('autre auteur','écrit par '+au.replace(/\[\[[^|\]]*\|?|\]\]/g,'').trim().slice(0,40))}
+ const pg=wt.match(/<pages\b[^>]*>/i)?.[0]||'',idx=plat(pg.match(/index\s*=\s*"([^"]*)"/i)?.[1]||''),pa=plat(pg.match(/auteur\s*=\s*"([^"]*)"/i)?.[1]||'');
+ const parMoi=cats.some(c=>{const x=plat(c);return x.endsWith(' de '+nom)||x.endsWith(' d’'+nom)||x.endsWith(" d'"+nom)||x.endsWith(' of '+nom)});
+ if(pa&&!pa.includes(sur))return r('autre auteur','écrit par '+pa.replace(/\[\[[^|\]]*\|?|\]\]/g,'').slice(0,40));
+ if(idx.includes(sur)&&/trad/.test(idx)&&!idx.split(' - ')[0].includes(sur))return r('traduction','traduit par l’auteur');
+ const tete=idx.split(' - ')[0];
+ if(!pa&&idx.includes(' - ')&&!idx.includes(sur)&&!parMoi&&!NAT.revue.test(tete)&&tete.split(' ').length<=4&&!/\d/.test(tete))return r('autre auteur','livre de '+tete);
+ /* « Poèmes de Paul Verlaine » sur une page liée depuis Mallarmé : un autre auteur */
+ const de=cats.map(c=>c.match(/^(?:Poèmes|Œuvres|Nouvelles|Articles|Théâtre|Romans|Essais|Poems|Works|Sonnets) (?:de |d’|d'|by |of )(.+)$/i)?.[1]).filter(Boolean).map(plat);
+ if(de.length&&!de.some(x=>x.includes(sur)))return r('autre auteur','œuvre de '+de[0]);
+ const poete=cats.some(c=>NAT.poem.test(c)),prosaique=cats.some(c=>NAT.prose.test(c)&&!/po[eè]m|poetry|poésie|vers\b/i.test(c));
+ if(cats.some(c=>NAT.coll.test(c)))return r('recueil','catégorie « recueil »');
+ /* étendue du fac-similé : quelques pages pour un poème, des centaines pour un livre */
+ const from=+(pg.match(/\bfrom\s*=\s*"?(\d+)/i)?.[1]||0),to=+(pg.match(/\bto\s*=\s*"?(\d+)/i)?.[1]||0),span=from&&to?to-from+1:0,sommaire=/header\s*=\s*"?sommaire|\binclude\s*=/i.test(pg)||(!!pg&&!from);
+ const vers=/<poem\b|\{\{\s*(ppoem|poem|poème)\b/i.test(wt),liens=(wt.match(/\[\[\s*(\/|\.\.\/)[^\]]+\]\]/g)||[]).length+wt.split('[['+p.t+'/').length-1;
+ if(poete&&!prosaique)return r(sommaire||span>40||liens>=3?'recueil':'poème','catégorie de poésie');
+ if(prosaique&&!poete)return r(cats.some(c=>NAT.scene.test(c))?'théâtre':'prose','catégorie « '+cats.find(c=>NAT.prose.test(c))+' »');
+ if(vers&&liens<3&&!sommaire)return r('poème','vers dans le texte');
+ if(span&&span<=6&&vers)return r('poème','fac-similé court');
+ if(span>40)return r('livre','fac-similé de '+span+' pages');
+ return r('?','')}
+/* texte, catégories et existence de pages, 50 par requête ; seule la première section est lue */
+async function fichesDe(l,titles){const out=new Map();titles=[...new Set(titles)].filter(Boolean);
+ for(let i=0;i<titles.length;i+=50){const lot=titles.slice(i,i+50);
+  const j=await api(ws(l),{action:'query',prop:'revisions|categories',rvprop:'content',rvslots:'main',rvsection:0,cllimit:'max',titles:lot.join('|'),redirects:1,formatversion:2});
+  const red=new Map([...(j.query?.normalized||[]),...(j.query?.redirects||[])].map(r=>[r.to,r.from]));
+  (j.query?.pages||[]).forEach(pg=>{let t=pg.title;while(red.has(t)&&!lot.includes(t))t=red.get(t);
+   out.set(t,{t,title:pg.title,missing:!!pg.missing,wt:pg.revisions?.[0]?.slots?.main?.content||'',cats:(pg.categories||[]).map(c=>c.title)})})}
+ return out}
+const NATV=1,VISIBLE=new Set(['recueil','poème','livre','?']),CACHE_NAT=n=>S.nat?.[n];
+const natureOf=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?{n:x[0],c:x[1]||null,why:x[2]||''}:null};
+const tropLoin=t=>/\b(draft|brouillon|notebook|variante?s?|comparaison des éditions|texte entier|table des matières)\b/i.test(t);
+/* le texte derrière une page d'aiguillage : la recherche « intitle » trouve les pages qui portent le même titre, dans un recueil de préférence */
+async function resoudreNat(a,t){const base=short(t).replace(/\s*\([^)]*\)\s*$/,'').trim(),sur=a.n.split(' ').pop();if(!base)return null;
+ let found=[];try{found=await search(a.l,`intitle:"${base.replace(/"/g,'')}" ${sur}`)}catch(e){return null}
+ const meme=x=>norm(short(x).replace(/\s*\([^)]*\)\s*$/,''))===norm(base);
+ let cands=found.filter(x=>x!==t&&meme(x)&&!tropLoin(x)&&!hidden(a.l,x)).slice(0,12);if(!cands.length)return null;
+ const parents=cands.filter(x=>x.includes('/')).map(x=>x.slice(0,x.lastIndexOf('/')));
+ const F=await fichesDe(a.l,[...cands,...parents]);
+ const nat=x=>{const f=F.get(x);if(!f||f.missing)return null;let n=natureDe(f,a);
+  if(n.n==='?'&&x.includes('/')){const pp=F.get(x.slice(0,x.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?'poème':np,why:'d’après '+short(pp.t)}}
+  if(n.n==='?'&&x.includes('/'))n={n:'poème',why:'page d’un recueil'};return n};
+ const score=x=>{const n=nat(x);if(!n||['aiguillage','autre auteur','référence'].includes(n.n))return-1;let v=10;
+  if(x.includes('/'))v+=5;if(NAT.revue.test(x)||/\b(RDDM|Revue)\b/.test(x))v-=4;const y=x.match(/\b(1[5-9]\d\d)\b/)?.[1];if(y)v+=2-(+y-1500)/1000;
+  if(/^(Œuvres|Works|Poems|Poésies|The poetical works|Poetical works|Life of|Collected)/i.test(x))v-=1;return v};
+ const best=cands.map(x=>[x,score(x)]).filter(x=>x[1]>=0).sort((x,y)=>y[1]-x[1])[0]?.[0];if(!best)return null;
+ const n=nat(best);return{c:best,n:n.n,why:'texte trouvé : '+best}}
+/* nature des pages d'un auteur ; ce qui est déjà connu n'est pas redemandé */
+async function natures(a,titles,{force=false,etat}={}){const k=t=>a.l+':'+t,todo=[...new Set(titles)].filter(t=>t&&!isPtr(t)&&!isPdb(t)&&!isPart(t)&&(force||!natureOf(a.l,t)));
+ if(todo.length){S.nat??={};const F=await fichesDe(a.l,[...todo,...todo.filter(t=>t.includes('/')).map(t=>t.slice(0,t.lastIndexOf('/')))]);
+  const routes=[];
+  for(const t of todo){const f=F.get(t);if(!f||f.missing)continue;let n=natureDe(f,a);
+   if(n.n==='?'&&t.includes('/')){const pp=F.get(t.slice(0,t.lastIndexOf('/')));const np=pp&&natureDe(pp,a).n;if(np&&!['aiguillage','?'].includes(np))n={n:np==='recueil'||np==='livre'?'poème':np,why:'d’après '+short(pp.t)}}
+   S.nat[k(t)]=[n.n,'',n.why,NATV];if(n.n==='aiguillage')routes.push(t)}
+  let i=0;for(const t of routes){if(etat)etat.textContent=`Pages d’aiguillage : ${++i} sur ${routes.length}…`;
+   const r=await resoudreNat(a,t).catch(()=>null);if(r)S.nat[k(t)]=['aiguillage',r.c,r.why+' ('+r.n+')',NATV,r.n]}
+  save()}
+ return new Map(titles.map(t=>[t,natureOf(a.l,t)]))}
+const natureCible=(l,t)=>{const x=S.nat?.[l+':'+t];return x&&x[3]===NATV?(x[0]==='aiguillage'?x[4]||'aiguillage':x[0]):null};
+const nonPoesie=n=>['prose','théâtre','référence','autre auteur','traduction'].includes(n);
+const choixManuel=(l,t)=>S.kind?.[l+':'+t]&&!S.gem?.[l+':'+t]&&!S.wdk?.[l+':'+t]&&!S.natk?.[l+':'+t];
+/* applique les natures à la liste de l'auteur : aiguillages remplacés, prose écartée, poèmes et recueils rangés */
+function appliquerNatures(a,all){let n=0;const k=t=>a.l+':'+t;S.natk??={};
+ const put=(t,kind)=>{if(choixManuel(a.l,t)||S.kind?.[k(t)]===kind)return;(S.kind??={})[k(t)]=kind;S.natk[k(t)]=1;n++};
+ const hide=t=>{if(choixManuel(a.l,t)||hidden(a.l,t))return;(S.hidden??={})[k(t)]={a:a.n,l:a.l,t,nat:1};n++};
+ a.c=a.c.flatMap(t=>{const x=natureOf(a.l,t);if(!x||choixManuel(a.l,t))return[t];
+  if(x.n==='aiguillage'&&x.c){const nc=natureCible(a.l,t);if(nonPoesie(nc)){hide(t);return[]}n++;put(x.c,nc==='recueil'?'book':'poem');return a.c.includes(x.c)?[]:[x.c]}
+  if(nonPoesie(x.n)){hide(t);return[t]}if(x.n==='poème')put(t,'poem');if(x.n==='recueil')put(t,'book');return[t]});
+ a.c=[...new Set(a.c)];
+ /* les recueils et poèmes de la page d'auteur, quelle que soit leur rubrique */
+ (all||[]).forEach(x=>{const nat=natureOf(a.l,x.t);if(!nat||a.tr||S.natRetire?.[k(x.t)])return;let t=x.t,nn=nat.n;
+  if(nn==='aiguillage'){if(!nat.c)return;t=nat.c;nn=natureCible(a.l,x.t)}
+  if((nn==='recueil'||nn==='poème')&&!a.c.includes(t)&&!hidden(a.l,t)){a.c.push(t);put(t,nn==='recueil'?'book':'poem');n++}});
+ if(n){index.clear();save()}return n}
+let natEnCours=new Set();
+async function classerAuteur(a,all,live,{force=false,etat}={}){const key=a.l+':'+a.n;if(a.preview||natEnCours.has(key))return 0;
+ if(!force&&S.natJour?.[key]===today())return 0;natEnCours.add(key);
+ try{await natures(a,[...a.c,...(all||[]).map(x=>x.t)],{force,etat});(S.natJour??={})[key]=today();const n=appliquerNatures(a,all);save();if(n&&live()&&!etat)draw();return n}
+ finally{natEnCours.delete(key)}}
 const index=new Map();
 /* une page « Versions of … » n'est pas un poème : elle ne fait qu'aiguiller vers les éditions */
 const estPageVersions=wt=>!!wt&&wt.length<2500&&!/<poem|<poème/i.test(wt)&&(/\{\{\s*(versions|disambiguation|disambig|dab|similar)\b/i.test(wt)||/\b(versions|editions) of\b|may refer to|works entitled|disambiguation page|peut (désigner|faire référence)/i.test(wt.slice(0,900)));
@@ -2286,7 +2396,7 @@ function voiceTest(){const synth=window.speechSynthesis,state=el('p',{class:'mu'
  return[...head,pick,el('div',{class:'bar'},btn('Sans correction',()=>read(SPLEEN,'Lecture sans correction'),'p'),btn('Avec correction',()=>read(SPLEEN_DIT,'Lecture avec correction'),'p'),btn('Arrêter',stop)),state]}
 const settings=box=>{const file=el('input',{type:'file',accept:'.json,application/json'});
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!Array.isArray(d.authors)||!d.lists||!d.audio)throw 0;S=d;ensureLists();save();applySize();alert('Sauvegarde restaurée.')}catch(e){alert('Fichier non valide.')}};
- box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 122'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
+ box.append(el('h1',{},'Réglages'),el('p',{class:'mu'},'Version 123'),el('div',{class:'bar'},btn('Charger la dernière version',async()=>{try{await(await navigator.serviceWorker?.getRegistration())?.update();await fetch('index.html',{cache:'reload'})}catch(e){}location.reload()})),el('h2',{},'Taille du texte'),el('div',{class:'bar'},...SIZES.map(([n,v])=>btn(n,()=>{S.size=v;save();applySize();draw()},(S.size||17)===v?'p':''))),
  el('p',{class:'poem'},'Aperçu : voici la taille des poèmes.'),...(Object.keys(S.hidden||{}).length?[el('h2',{},'Pages ignorées'),...Object.entries(S.hidden).map(([k,h])=>row(short(h.t),h.a+' · toucher pour rétablir',()=>{delete S.hidden[k];save();draw()}))]:[]),...geminiSettings(),...githubSettings(),...voiceTest(),el('h2',{},'Hors connexion'),el('p',{class:'mu'},`Poèmes des listes avec leur tableau : ${listed().filter(settled).length} sur ${listed().length}. La préparation avance tant que l’application est ouverte.`),el('h2',{},'Sauvegarde'),btn('Sauvegarder mes listes',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'mes-poemes.json'});document.body.append(a);a.click();a.remove()},'p'),
  el('h2',{},'Restaurer une sauvegarde'),file,el('p',{class:'mu'},'La sauvegarde contient les auteurs, listes et liens audio, pas vos enregistrements vocaux.'))};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));show({explore,home,lists,listen,settings}[b.dataset.t],true)});
